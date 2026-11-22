@@ -1001,6 +1001,17 @@ ada 2 penyebab terpisah yang ketemu berurutan:
 
 ---
 
+## 2026-11-22 — Komisi Sales (menu Sales & Marketing)
+
+- Menu baru **Sales & Marketing → Komisi Sales** (`/sales-komisi`), dua tab. **Setting Komisi**: (1) *Jenis Komisi* = nama + persen (bisa nonaktif), (2) *Komisi per Produk* = tiap produk Daftar Harga (`data_pricelist`, status Aktif) dipilihkan satu jenis komisi atau "Tanpa komisi"; ada filter (cari, tipe, status) dan tombol "terapkan ke semua yang tampil". **Rekap Komisi**: per bulan, komisi tiap sales dengan rincian project → produk → jenis → komisi.
+- **Aturan hitung** (komentar atas `Komisi_model.php`): komisi dihitung dari baris penawaran (`penawaran_klien`) project yang *tercapai* di bulan itu — aturan sama dengan pencapaian sales (`Aspanel::getEstimasiRevenue`): Pembayaran Kesatu Paid + Pembayaran Kedua Paid pada bulan tersebut; sales = `project.closing_user_idsession`. Nilai dasar baris = harga promo × qty − diskon (baris berdeskripsi "cancel…" diabaikan); komisi = nilai dasar × persen jenis produknya. Rekap memakai setting SAAT INI (mengubah persen/produk ikut mengubah rekap bulan lampau). Kolom "Sudah Dicatat Dibayar" = komisi di Finance Operational (akun 6100.02, atas nama sales) pada bulan itu; pembayaran tetap dicatat manual di sana.
+- Catatan: kategori salary "Persentase" di Setting Salary (mis. Sales 2,5%) juga menghitung % dari pencapaian — komisi produk ini terpisah dari itu, jangan sampai dobel.
+- Kode: `Crud_komisi`, `Komisi_model`, `backend/komisi/*`; tabel baru `komisi_jenis`, `komisi_produk` (tidak mengubah tabel lama); menu `komisi` di `config/hak_akses.php` (levels 1,2,3; grant 3), route `sales-komisi/*`, item sidebar.
+- **Migrasi wajib di production**: `db/2026-11-22_komisi_produk.sql` (aman diulang). Setelah itu atur jenis komisi & produk di Setting Komisi — sebelum diatur semua komisi Rp 0.
+- Diuji: akses (level 4/9/anonim 307, POST tanpa CSRF 403), validasi persen & nama, pemetaan produk (jenis palsu/produk palsu ditolak), nonaktif/hapus jenis, XSS, open redirect, dan rekap Juli 2026 cocok persis dengan SQL independen (Rp 6.208.250 dari nilai produk Rp 248.330.000 pada 3 project).
+
+---
+
 ## Catatan Insiden (untuk konteks, bukan tindak lanjut)
 
 - Sempat salah restore password test di DB lokal (`db_erpmaid`) beberapa

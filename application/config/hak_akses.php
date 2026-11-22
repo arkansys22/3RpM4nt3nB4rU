@@ -52,6 +52,7 @@ $config['hak_akses_menu'] = [
         'crud_clients::*', 'crud_client_tamu::*', 'crud_client_susunan_acara::*', 'crud_client_peralatan_event::*',
     ]],
     'sales_target' => ['label' => 'Setting Target Sales', 'group' => 'Penjualan', 'url' => 'sales-setting-target', 'levels' => ['1','2','3'], 'grant' => '3', 'rules' => ['crud_sales_marketing::*']],
+    'komisi' => ['label' => 'Komisi Sales (Setting & Rekap)', 'group' => 'Penjualan', 'url' => 'sales-komisi', 'levels' => ['1','2','3'], 'grant' => '3', 'rules' => ['crud_komisi::*']],
     'stock' => ['label' => 'Stock', 'group' => 'Operasional', 'url' => 'supplies', 'levels' => ['1','2','4'], 'grant' => '4', 'rules' => ['crud_supplies::*']],
     'crews' => ['label' => 'Crew', 'group' => 'Operasional', 'url' => 'crews', 'levels' => ['1','2','4'], 'grant' => '4', 'rules' => ['crud_crews::*', 'crud_crewrole::*']],
     'partner' => ['label' => 'Partner', 'group' => 'Operasional', 'url' => 'partner', 'levels' => ['1','2','4'], 'grant' => '4', 'rules' => ['crud_partner::*']],

@@ -32,6 +32,14 @@ $route['user/recycle_bin'] = 'crud_user/recycle_bin'; // Halaman recycle bin
 $route['user/restore/(:any)'] = 'crud_user/restore/$1'; // Restore user
 $route['user/permanent_delete/(:any)'] = 'crud_user/permanent_delete/$1'; // Hapus permanen user
 
+// Komisi Sales (Sales & Marketing): rute literal dulu, periode di segmen ke-3
+$route['sales-komisi'] = 'crud_komisi/rekap';
+$route['sales-komisi/periode/(:any)'] = 'crud_komisi/rekap/$1';
+$route['sales-komisi/setting'] = 'crud_komisi/setting';
+$route['sales-komisi/jenis_simpan'] = 'crud_komisi/jenis_simpan';           // POST
+$route['sales-komisi/jenis_hapus/(:any)'] = 'crud_komisi/jenis_hapus/$1';   // POST
+$route['sales-komisi/produk_simpan'] = 'crud_komisi/produk_simpan';         // POST
+
 $route['sales-setting-target'] = 'crud_sales_marketing/index'; // Menampilkan daftar user
 $route['sales-setting-target/periode/(:any)'] = 'crud_sales_marketing/periode/$1'; // Menampilkan detail user
 $route['sales-setting-target/lihat/(:any)'] = 'crud_sales_marketing/lihat/$1'; // Menampilkan detail user

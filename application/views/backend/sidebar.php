@@ -670,7 +670,7 @@
 					        </li>
 <?php endif; ?>
 
-					        <?php if (izin_menu_salah_satu(['sales_target'])): ?>
+					        <?php if (izin_menu_salah_satu(['sales_target','komisi'])): ?>
 <li>
 								<a
 									  class="group relative flex items-center gap-2.5 rounded-sm px-4 py-2 font-medium text-bodydark1 duration-300 ease-in-out hover:bg-graydark dark:hover:bg-meta-4"
@@ -748,6 +748,15 @@
 						                    href="<?= base_url('sales-setting-target'); ?>"
 						                    :class="page === 'kanban' && '!text-white'"
 						                    >Setting Target</a>
+						                </li>
+<?php endif; ?>
+					              		<?php if (izin_menu('komisi')): ?>
+<li>
+						                  <a
+						                    class="group relative flex items-center gap-2.5 rounded-md px-4 font-medium text-bodydark2 duration-300 ease-in-out hover:text-white"
+						                    href="<?= base_url('sales-komisi'); ?>"
+						                    :class="page === 'kanban' && '!text-white'"
+						                    >Komisi Sales</a>
 						                </li>
 <?php endif; ?>
 						                <?php if (menu_diizinkan() === null): ?>
