@@ -27,7 +27,7 @@ $this->load->view('backend/komisi/layout_atas', ['judul' => 'Rekap Komisi - ' . 
 
 <p class="mb-4 text-xs text-gray-500 dark:text-gray-400">
   Komisi dihitung dari produk pada penawaran tiap project yang <b>tercapai</b> di bulan ini (Pembayaran Kesatu Paid dan Pembayaran Kedua Paid pada bulan ini &mdash; sama dengan pencapaian sales):
-  nilai produk = harga promo &times; qty &minus; diskon, dikalikan persen jenis komisi produk tersebut. Memakai setting komisi saat ini.
+  nilai produk = harga promo &times; qty &minus; diskon (sesuai mode promo di invoice), dikalikan persen jenis komisi produk tersebut. Memakai setting komisi saat ini.
   <?php if ($rekap['proyek_tanpa_rincian'] > 0): ?><span class="text-amber-700">&#9888; <?= (int) $rekap['proyek_tanpa_rincian'] ?> project tidak punya rincian produk penawaran sehingga komisinya Rp 0.</span><?php endif; ?>
 </p>
 

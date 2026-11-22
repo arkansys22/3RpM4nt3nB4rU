@@ -9,7 +9,7 @@ defined('BASEPATH') OR exit('No direct script access allowed');
 | Rekap bulanan (rekap()): komisi dihitung dari baris penawaran (penawaran_klien) project yang TERCAPAI pada bulan itu, dengan aturan yang
 | sama persis dengan pencapaian sales (Aspanel::getEstimasiRevenue): Pembayaran Kesatu berstatus Paid (tanggal berapa pun) DAN Pembayaran
 | Kedua berstatus Paid pada bulan tersebut. Sales = project.closing_user_idsession.
-|   nilai dasar baris = harga promo x qty - diskon baris   (baris berdeskripsi "cancel..." diabaikan)
+|   nilai dasar baris = harga promo x qty - diskon sesuai mode promo penawaran (default: diskon baris; custom: potongan global dibagi sebanding; tidak: 0)   (baris berdeskripsi "cancel..." diabaikan)
 |   komisi baris     = nilai dasar x persen jenis komisi produknya / 100   (dibulatkan ke rupiah)
 | Rekap memakai setting SAAT INI (mengubah persen/produk ikut mengubah rekap bulan lampau).
 | Komisi yang sudah dibayar diambil dari Finance Operational (operational_acc kategori 6100.02, staff_id_session = sales) pada bulan itu.
@@ -177,6 +177,14 @@ class Komisi_model extends CI_Model
             }
         }
 
+        // mode promo tiap penawaran (sama dengan invoice): default = diskon per baris, custom = potongan global, selain itu tanpa diskon
+        $promo_pc = [];
+        if ($pc_ids) {
+            foreach ($this->db->select('id_session, promo, promo_value')->where_in('id_session', $pc_ids)->get('potensial_clients')->result() as $pc) {
+                $promo_pc[$pc->id_session] = $pc;
+            }
+        }
+
         $sales = [];
         $tanpa_rincian = 0;
         $total_komisi = 0;
@@ -186,11 +194,27 @@ class Komisi_model extends CI_Model
             $baris_out = [];
             $basis_proyek = 0;
             $komisi_proyek = 0;
+            $pcx = $promo_pc[$p->potensial_clients_id_session] ?? null;
+            $mode = $pcx ? (string) $pcx->promo : '';
+            $aktif = [];
+            $kotor_total = 0;
             foreach ($baris_per_pc[$p->potensial_clients_id_session] ?? [] as $b) {
-                if (preg_match('/^\s*cancel/i', (string) $b->penawaran_klien_deskripsi)) {
-                    continue;
+                if (!preg_match('/^\s*cancel/i', (string) $b->penawaran_klien_deskripsi)) {
+                    $aktif[] = $b;
+                    $kotor_total += (int) $b->penawaran_klien_hargapromo * (int) $b->penawaran_klien_qty;
                 }
-                $dasar = max(0, (int) $b->penawaran_klien_hargapromo * (int) $b->penawaran_klien_qty - (int) $b->penawaran_klien_diskon);
+            }
+            $potongan_global = ($mode === 'custom' && $pcx) ? (int) str_replace('.', '', (string) $pcx->promo_value) : 0;
+            foreach ($aktif as $b) {
+                $kotor = (int) $b->penawaran_klien_hargapromo * (int) $b->penawaran_klien_qty;
+                if ($mode === 'default') {
+                    $potong = (int) $b->penawaran_klien_diskon;
+                } elseif ($potongan_global > 0 && $kotor_total > 0) {
+                    $potong = (int) round($potongan_global * $kotor / $kotor_total);   // potongan global dibagi sebanding nilai baris
+                } else {
+                    $potong = 0;
+                }
+                $dasar = max(0, $kotor - $potong);
                 $j = $peta[$b->penawaran_klien_idpricelist] ?? null;
                 $komisi = $j ? (int) round($dasar * (float) $j->persen / 100) : 0;
                 $np = $nama_produk[$b->penawaran_klien_idpricelist] ?? ['judul' => '(produk tidak ditemukan)', 'tipe' => $b->penawaran_klien_pricelist_kategori];
