@@ -341,9 +341,61 @@
                         </tr>
                       </thead>
                       <tbody>
-                        <?php $no = 1; foreach ($financeacc as $p): ?>
+                        <?php
+                        // Satu simpan form = satu judul dengan beberapa item (kolom kelompok_id sama). Baris tanpa kelompok_id tampil sendiri-sendiri.
+                        $no = 1; $grup = [];
+                        foreach ($financeacc as $row) {
+                            $k = !empty($row->kelompok_id) ? $row->kelompok_id : 's_' . $row->id_session;
+                            $grup[$k][] = $row;
+                        }
+                        foreach ($grup as $kelompok_id => $items):
+                            $p = $items[0];
+                            if (count($items) > 1):
+                                $total_grup = 0;
+                                foreach ($items as $it) { $total_grup += (int) $it->nominal_transaksi; }
+                        ?>
+                        <tr class="bg-blue-50 border-t">
+                          <td class="px-4 py-4 items-center">
+                            <a href="<?= site_url('finance-project/delete_kelompok/' . $p->project_id_session . '/' . $kelompok_id) ?>"
+                               onclick="return confirm('Yakin ingin menghapus transaksi <?= html_escape($p->nama_transaksi) ?> beserta <?= count($items) ?> itemnya?')"
+                               class="bg-red-500 text-white px-2 py-1 rounded hover:bg-red-600">
+                               <i class="fa fa-trash"></i>
+                            </a>
+                          </td>
+                          <td class="px-4 py-4"><?= $no++ ?></td>
+                          <td class="px-4 py-4"><?= tgl_indo($p->tanggal_transaksi) ?></td>
+                          <td class="px-4 py-4 font-semibold">
+                            <form method="post" action="<?= site_url('finance-project/rename_kelompok/' . $p->project_id_session . '/' . $kelompok_id) ?>" class="flex flex-wrap items-center gap-2" x-data="{ ubah: false }">
+                              <input type="hidden" name="<?= $this->security->get_csrf_token_name() ?>" value="<?= $this->security->get_csrf_hash() ?>">
+                              <span x-show="!ubah"><?= html_escape($p->nama_transaksi) ?> <span class="text-xs font-normal text-gray-500">(<?= count($items) ?> item)</span></span>
+                              <input x-show="ubah" x-cloak type="text" name="nama_transaksi" value="<?= html_escape($p->nama_transaksi) ?>" maxlength="255" class="rounded border px-2 py-1 font-normal" required :disabled="!ubah">
+                              <input x-show="ubah" x-cloak type="date" name="tanggal_transaksi" value="<?= html_escape($p->tanggal_transaksi) ?>" class="rounded border px-2 py-1 font-normal" required :disabled="!ubah">
+                              <button type="button" x-show="!ubah" @click="ubah = true" class="text-xs font-normal text-blue-600 hover:underline" title="Ubah nama dan tanggal transaksi"><i class="fa fa-pen"></i> Ubah</button>
+                              <button type="submit" x-show="ubah" x-cloak class="rounded bg-green-500 px-2 py-1 text-xs font-normal text-white hover:bg-green-600">Simpan</button>
+                              <button type="button" x-show="ubah" x-cloak @click="ubah = false" class="rounded bg-gray-400 px-2 py-1 text-xs font-normal text-white hover:bg-gray-500">Batal</button>
+                            </form>
+                          </td>
+                          <td class="px-4 py-4"></td>
+                          <td class="px-4 py-4 text-right font-semibold">Rp <?= number_format($total_grup, 0, ',', '.') ?></td>
+                        </tr>
+                        <?php foreach ($items as $it):
+                            $kat_it = $this->Crud_m->view_where('operational_kategori', ['nomer_kategori' => $it->kategori])->row(); ?>
+                        <tr class="hover:bg-gray-100 text-sm">
+                          <td class="px-4 py-2"></td>
+                          <td class="px-4 py-2"></td>
+                          <td class="px-4 py-2"></td>
+                          <td class="px-4 py-2 pl-8">
+                            <a href="<?= site_url('finance-project/edit/' . $it->project_id_session . '/' . $it->id_session) ?>" class="text-blue-700 hover:underline" title="Klik untuk edit item ini">
+                              <i class="fa fa-pen text-xs"></i> <?= html_escape($it->detail) ?>
+                            </a>
+                          </td>
+                          <td class="px-4 py-2"><?= !empty($kat_it->nama_kategori) ? html_escape($kat_it->nama_kategori) : 'Belum di input' ?></td>
+                          <td class="px-4 py-2 text-right">Rp <?= number_format($it->nominal_transaksi, 0, ',', '.') ?></td>
+                        </tr>
+                        <?php endforeach; ?>
+                        <?php else: ?>
                         <tr class="hover:bg-gray-100 hover:border-l-4 hover:border-blue-500 transition duration-150">
-                          <td class="px-4 py-5 items-center">  
+                          <td class="px-4 py-5 items-center">
                             <a href="<?= site_url('crud_finance_project/delete/' . $p->project_id_session . '/' . $p->id_session) ?>"
                                onclick="return confirm('Yakin ingin menghapus transaksi <?= $p->nama_transaksi ?> ?')"
                                class="bg-red-500 text-white px-2 py-1 rounded hover:bg-red-600">                               
@@ -397,6 +449,7 @@
                             Rp <?= number_format($p->nominal_transaksi, 0, ',', '.') ?>
                           </td>
                         </tr>
+                        <?php endif; ?>
                         <?php endforeach; ?>
                       </tbody>
                     </table>
@@ -421,6 +474,7 @@
                     document.getElementById('tab-aktual').classList.add('bg-blue-500','text-white');
                   }
                 }
+                if (window.location.hash === '#aktual') { showTab('aktual'); }
               </script>
             </div>
           </div>

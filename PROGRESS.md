@@ -1012,6 +1012,15 @@ ada 2 penyebab terpisah yang ketemu berurutan:
 
 ---
 
+## 2026-11-26 — Finance Project: transaksi multi-item (disalin dari mantradekor)
+
+- Form tambah/edit transaksi Finance Project sekarang seperti di mantradekor: satu transaksi (nama, tanggal, metode) berisi beberapa **item** (kategori yang bisa dicari, nama item, harga satuan, qty, total otomatis). Tiap item disimpan sebagai satu baris `project_acc` + jurnal `accounting`; item dari satu simpan diikat `kelompok_id` dan tampil sebagai satu judul di tab Aktual (ubah nama+tanggal, hapus seluruh transaksi). Edit item: nama/tanggal/metode tampil saja, diubah lewat tombol Ubah di halaman Finance Project; item tambahan di edit ikut kelompok yang sama.
+- Kode: `Crud_finance_project` (`_item_rows`, `store`, `update`, `rename_kelompok`, `delete_kelompok`), views `projectacc/create|edit|lihat.php`, 2 route baru `finance-project/rename_kelompok|delete_kelompok`.
+- **Migrasi di production**: `db/2026-11-26_project_acc_kelompok_id.sql` (tambah kolom `kelompok_id`). Tanpa migrasi transaksi tetap tersimpan, hanya tidak dikelompokkan. Data lama tetap tampil seperti biasa.
+- Diuji lokal: simpan 2 item (total & jurnal cocok), tampil di Aktual, edit, ubah nama+tanggal massal, hapus kelompok.
+
+---
+
 ## Catatan Insiden (untuk konteks, bukan tindak lanjut)
 
 - Sempat salah restore password test di DB lokal (`db_erpmaid`) beberapa

@@ -145,6 +145,31 @@ class Crud_finance_project extends CI_Controller {
         }
     }
 
+    // Baca input item_* dari form, kembalikan baris yang lengkap saja
+    private function _item_rows($detail_umum) {
+        $item_kategori = (array) $this->input->post('item_kategori');
+        $item_nama     = (array) $this->input->post('item_nama');
+        $item_harga    = (array) $this->input->post('item_harga');
+        $item_qty      = (array) $this->input->post('item_qty');
+
+        $rows = [];
+        foreach ($item_nama as $i => $nama_item) {
+            $nama_item = trim((string) $nama_item);
+            $harga = (int) str_replace('.', '', isset($item_harga[$i]) ? $item_harga[$i] : '0');
+            $qty   = (float) str_replace(',', '.', isset($item_qty[$i]) ? $item_qty[$i] : '0');
+            $kat   = isset($item_kategori[$i]) ? $item_kategori[$i] : '';
+            if ($nama_item === '' || $harga <= 0 || $qty <= 0 || $kat === '' || $kat === '-') {
+                continue;
+            }
+            $rows[] = [
+                'kategori' => $kat,
+                'nominal'  => (int) round($harga * $qty),
+                'detail'   => mb_substr($nama_item . ' (' . $qty . ' x ' . number_format($harga, 0, ',', '.') . ')'
+                              . ($detail_umum !== '' ? ' - ' . $detail_umum : ''), 0, 255),
+            ];
+        }
+        return $rows;
+    }
     public function store($id_session) {
 
         $id_session = hash('sha256', bin2hex(random_bytes(16)));
@@ -166,25 +191,49 @@ class Crud_finance_project extends CI_Controller {
             $agent = 'Unidentified User Agent';
         }
 
-        $nominal = str_replace('.', '', $this->input->post('value'));
-        $kategori = $this->input->post('kategori');
         $nama_transaksi =  $this->input->post('nama_transaksi');
         $tanggal = $this->input->post('event_date');
-
-        $data = [
-            'id_session'  => $id_session,
-            'project_id_session'  => $this->input->post('project_id_session'),
-            'nama_transaksi' => $nama_transaksi,
-            'tanggal_transaksi' => $tanggal,
-            'nominal_transaksi' => $nominal,
-            'metode_transaksi' => $this->input->post('metode'),
-            'kategori'    => $kategori,    
-            'detail' => $this->input->post('detail'),
-            'create_by' => $this->session->id_session,
-        ];
-        $this->db->insert('project_acc', $data);
-
+        $detail_umum = trim((string) $this->input->post('detail'));
         $project_id_session = $this->input->post('project_id_session');
+
+        $rows = $this->_item_rows($detail_umum);
+
+        if (empty($rows)) {
+            $this->session->set_flashdata('Error', 'Minimal isi satu item transaksi dengan lengkap');
+            redirect('finance-project/create/' . $project_id_session);
+            return;
+        }
+
+        // Satu simpan = satu kelompok (judul) berisi beberapa item; dipakai untuk menampilkannya jadi satu judul.
+        $kelompok_id = hash('sha256', bin2hex(random_bytes(16)));
+        $punya_kelompok = $this->db->field_exists('kelompok_id', 'project_acc'); // migrasi db belum dijalankan -> tetap bisa simpan
+
+        $id_pertama = null;
+        foreach ($rows as $r) {
+            $id_item = hash('sha256', bin2hex(random_bytes(16)));
+            if ($id_pertama === null) { $id_pertama = $id_item; }
+
+            $this->db->insert('project_acc', ($punya_kelompok ? ['kelompok_id' => $kelompok_id] : []) + [
+                'id_session'  => $id_item,
+                'project_id_session'  => $project_id_session,
+                'nama_transaksi' => $nama_transaksi,
+                'tanggal_transaksi' => $tanggal,
+                'nominal_transaksi' => $r['nominal'],
+                'metode_transaksi' => $this->input->post('metode'),
+                'kategori'    => $r['kategori'],
+                'detail' => $r['detail'],
+                'create_by' => $this->session->id_session,
+            ]);
+
+            $this->project_model->insert_accounting($id_item, [
+                'accounting_id_session' => $id_item,
+                'accounting_nomer_kategori' => $r['kategori'],
+                'accounting_nominal' => $r['nominal'],
+                'accounting_tanggal' => $tanggal,
+                'accounting_nama_transaksi'=> $nama_transaksi
+            ]);
+        }
+        $id_session = $id_pertama;
 
         $status = 'Tambah Transaksi' ;
         $ip = $this->input->ip_address();
@@ -207,20 +256,8 @@ class Crud_finance_project extends CI_Controller {
 
 
 
-         $data_accounting = array(
-
-            'accounting_id_session' => $id_session,
-            'accounting_nomer_kategori' => $kategori,
-            'accounting_nominal' => $nominal,
-            'accounting_tanggal' => $tanggal,
-            'accounting_nama_transaksi'=> $nama_transaksi
-            
-        );
-
-        $this->project_model->insert_accounting($id_session,$data_accounting);
-
         $this->session->set_flashdata('Success', 'Finance Project berhasil diupdate');
-        redirect('finance-project/lihat/' . $project_id_session);
+        redirect('finance-project/lihat/' . $project_id_session . '#aktual');
     }
 
     public function store3($id_session) {
@@ -507,24 +544,65 @@ class Crud_finance_project extends CI_Controller {
             $agent = 'Unidentified User Agent';
         }
 
-        $nominal = str_replace('.', '', $this->input->post('value'));
-        $kategori = $this->input->post('kategori');
         $nama_transaksi =  $this->input->post('nama_transaksi');
         $tanggal = $this->input->post('event_date');
-
-        $data = [
-            'nama_transaksi' => $nama_transaksi,
-            'tanggal_transaksi' => $tanggal,
-            'nominal_transaksi' => $nominal,
-            'kategori' => $kategori,
-            'metode_transaksi' => $this->input->post('metode'),
-            'detail' => $this->input->post('detail'),
-        ];
-        $this->db->where('id_session', $id_session);
-        $this->db->update('project_acc', $data);
-
+        $metode = $this->input->post('metode');
+        $detail_umum = trim((string) $this->input->post('detail'));
         $project_id_session = $this->input->post('project_id_session');
 
+        $rows = $this->_item_rows($detail_umum);
+        if (empty($rows)) {
+            $this->session->set_flashdata('Error', 'Minimal isi satu item transaksi dengan lengkap');
+            redirect('finance-project/edit/' . $project_id_session . '/' . $id_session);
+            return;
+        }
+
+        // Kelompok (judul) tempat item ini berada: item tambahan ikut kelompok yang sama, dan perubahan nama menyebar ke semua item
+        $kelompok_id = null;
+        if ($this->db->field_exists('kelompok_id', 'project_acc')) {
+            $baris_lama = $this->db->get_where('project_acc', ['id_session' => $id_session, 'project_id_session' => $project_id_session])->row();
+            $kelompok_id = ($baris_lama && !empty($baris_lama->kelompok_id)) ? $baris_lama->kelompok_id : null;
+        }
+
+        // Item pertama memperbarui transaksi ini, item tambahan disimpan sebagai transaksi baru
+        foreach ($rows as $n => $r) {
+            if ($n === 0) {
+                $id_item = $id_session;
+                $this->db->where('id_session', $id_session);
+                $this->db->update('project_acc', [
+                    'nama_transaksi' => $nama_transaksi,
+                    'tanggal_transaksi' => $tanggal,
+                    'nominal_transaksi' => $r['nominal'],
+                    'kategori' => $r['kategori'],
+                    'metode_transaksi' => $metode,
+                    'detail' => $r['detail'],
+                ]);
+            } else {
+                $id_item = hash('sha256', bin2hex(random_bytes(16)));
+                $this->db->insert('project_acc', ($kelompok_id !== null ? ['kelompok_id' => $kelompok_id] : []) + [
+                    'id_session' => $id_item,
+                    'project_id_session' => $project_id_session,
+                    'nama_transaksi' => $nama_transaksi,
+                    'tanggal_transaksi' => $tanggal,
+                    'nominal_transaksi' => $r['nominal'],
+                    'metode_transaksi' => $metode,
+                    'kategori' => $r['kategori'],
+                    'detail' => $r['detail'],
+                    'create_by' => $this->session->id_session,
+                ]);
+            }
+            $this->project_model->insert_accounting($id_item, [
+                'accounting_id_session' => $id_item,
+                'accounting_nomer_kategori' => $r['kategori'],
+                'accounting_nominal' => $r['nominal'],
+                'accounting_tanggal' => $tanggal,
+                'accounting_nama_transaksi'=> $nama_transaksi
+            ]);
+        }
+        if ($kelompok_id !== null) {
+            // Nama, tanggal, dan metode pembayaran milik seluruh transaksi -> berlaku ke semua item dalam kelompok
+            $this->_sync_nama_kelompok($project_id_session, $kelompok_id, $nama_transaksi, $tanggal ?: null, $metode);
+        }
         $status = 'Update Transaksi' ;
         $ip = $this->input->ip_address();
         $location = get_location_from_ip($ip);
@@ -545,20 +623,8 @@ class Crud_finance_project extends CI_Controller {
         $this->project_model->insert_log_activity($data_log);
 
 
-        $data_accounting = array(
-
-            'accounting_id_session' => $id_session,
-            'accounting_nomer_kategori' => $kategori,
-            'accounting_nominal' => $nominal,
-            'accounting_tanggal' => $tanggal,
-            'accounting_nama_transaksi'=> $nama_transaksi
-            
-        );
-
-        $this->project_model->insert_accounting($id_session, $data_accounting);
-
         $this->session->set_flashdata('Success', 'Finance Project berhasil diupdate');
-        redirect('finance-project/lihat/' . $project_id_session);
+        redirect('finance-project/lihat/' . $project_id_session . '#aktual');
     }
 
     public function update3($project_id_session, $id_session) {
@@ -845,7 +911,7 @@ class Crud_finance_project extends CI_Controller {
 
         if (!$project_acc) {
             $this->session->set_flashdata('error', 'Project ID tidak ditemukan.');
-            redirect($_SERVER['HTTP_REFERER']);
+            redirect('finance-project/lihat/' . $project_id_session . '#aktual');
             return;
         }
 
@@ -859,9 +925,84 @@ class Crud_finance_project extends CI_Controller {
             $this->session->set_flashdata('error', 'Gagal menghapus data.');
         }
 
-        redirect('finance-project/lihat/' . $project_id_session);
+        redirect('finance-project/lihat/' . $project_id_session . '#aktual');
     }
 
+
+    // Samakan nama transaksi semua item dalam satu kelompok (project_acc + jurnal accounting).
+    // $tanggal (Y-m-d) opsional: kalau diisi, tanggal transaksi semua item ikut disamakan.
+    private function _sync_nama_kelompok($project_id_session, $kelompok_id, $nama, $tanggal = null, $metode = null) {
+        $where = ['kelompok_id' => $kelompok_id, 'project_id_session' => $project_id_session];
+        $ids = array_column($this->db->select('id_session')->get_where('project_acc', $where)->result_array(), 'id_session');
+        if (empty($ids)) {
+            return;
+        }
+        $acc = ['accounting_nama_transaksi' => $nama];
+        $pa  = ['nama_transaksi' => $nama];
+        if ($tanggal !== null) {
+            $pa['tanggal_transaksi'] = $tanggal;
+            $acc['accounting_tanggal'] = $tanggal;
+        }
+        if ($metode !== null && $metode !== '') {
+            $pa['metode_transaksi'] = $metode;
+        }
+        $this->db->where($where)->update('project_acc', $pa);
+        $this->db->where_in('accounting_id_session', $ids)->update('accounting', $acc);
+    }
+
+    // Ubah nama transaksi (judul) -> otomatis berlaku ke semua item di dalamnya.
+    public function rename_kelompok($project_id_session, $kelompok_id) {
+        $kembali = 'finance-project/lihat/' . $project_id_session . '#aktual';
+        $nama = trim((string) $this->input->post('nama_transaksi'));
+
+        if (!in_array($this->session->level, ['1', '2', '3'], true) || !$this->db->field_exists('kelompok_id', 'project_acc')
+            || $this->input->method() !== 'post') {
+            redirect($kembali);
+            return;
+        }
+        if ($nama === '') {
+            $this->session->set_flashdata('error', 'Nama transaksi tidak boleh kosong.');
+            redirect($kembali);
+            return;
+        }
+
+        $tanggal = trim((string) $this->input->post('tanggal_transaksi'));
+        $d = DateTime::createFromFormat('Y-m-d', $tanggal);
+        if (!$d || $d->format('Y-m-d') !== $tanggal) {
+            $tanggal = null; // kosong/tidak valid -> tanggal tidak diubah
+        }
+
+        $this->_sync_nama_kelompok($project_id_session, $kelompok_id, mb_substr($nama, 0, 255), $tanggal);
+        $this->session->set_flashdata('success', 'Nama dan tanggal transaksi berhasil diubah.');
+        redirect($kembali);
+    }
+
+    // Hapus satu transaksi beserta semua itemnya (baris project_acc dengan kelompok_id yang sama).
+    public function delete_kelompok($project_id_session, $kelompok_id) {
+        if (!in_array($this->session->level, ['1', '2', '3'], true) || !$this->db->field_exists('kelompok_id', 'project_acc')) {
+            redirect('finance-project/lihat/' . $project_id_session . '#aktual');
+            return;
+        }
+
+        $rows = $this->db->get_where('project_acc', [
+            'kelompok_id' => $kelompok_id,
+            'project_id_session' => $project_id_session
+        ])->result();
+
+        if (empty($rows)) {
+            $this->session->set_flashdata('error', 'Transaksi tidak ditemukan.');
+            redirect('finance-project/lihat/' . $project_id_session . '#aktual');
+            return;
+        }
+
+        foreach ($rows as $r) {
+            $this->finance_project_model->delete_permanent($project_id_session, $r->id_session);
+            $this->finance_project_model->delete_accounting($r->id_session);
+        }
+
+        $this->session->set_flashdata('success', 'Transaksi beserta ' . count($rows) . ' itemnya berhasil dihapus.');
+        redirect('finance-project/lihat/' . $project_id_session . '#aktual');
+    }
 
     public function delete_utang($project_id_session, $id_session) {
 
