@@ -96,219 +96,107 @@
                 <a href="<?= $url_op . '?periode=semua' ?>" class="rounded-md border px-3 py-2 text-sm <?= $semua_bulan ? 'border-primary bg-primary text-white' : 'border-stroke hover:bg-whiter dark:border-strokedark dark:hover:bg-meta-4' ?>">Semua Bulan</a>
               </div>
               <p class="mt-3 text-sm">Total <?= $label_periode ?>: <strong>Rp <?= number_format($total_bulan, 0, ',', '.') ?></strong> (<?= count($ops) ?> transaksi)</p>
-              <!-- ====== Data Table Two Start --><br><br>
-              <div class="rounded-sm border border-stroke bg-white shadow-default dark:border-strokedark dark:bg-boxdark">
-                <div class="data-table-common data-table-two max-w-full overflow-x-auto">
-                  <table class="table w-full table-auto" id="operationalTable">
+              <!-- ====== Daftar transaksi (dikelompokkan per judul, seperti Finance Project) ====== -->
+              <?php
+              $nama_kat = [];
+              foreach ($this->Crud_m->view_ordering('operational_kategori', 'nomer_kategori', 'asc') as $k) {
+                  $nama_kat[$k['nomer_kategori']] = $k['nama_kategori'];
+              }
+              // Satu simpan form = satu judul dengan beberapa item (kolom kelompok_id sama); baris tanpa kelompok_id tampil sendiri
+              $grup = [];
+              foreach ($ops as $o) {
+                  $k = !empty($o->kelompok_id) ? $o->kelompok_id : 's_' . $o->id_session;
+                  $grup[$k][] = $o;
+              }
+              ?>
+              <div class="mt-4 mb-3">
+                <input type="text" id="cariOperational" placeholder="Cari transaksi, item, atau kategori..." class="w-full md:w-1/3 rounded-md border border-stroke px-3 py-2 text-sm dark:border-strokedark dark:bg-boxdark">
+              </div>
+              <div class="rounded-sm border border-stroke bg-white px-5 pb-2.5 pt-6 shadow-default dark:border-strokedark dark:bg-boxdark">
+                <div class="max-w-full overflow-x-auto">
+                  <table class="w-full table-auto" id="operationalTable">
                     <thead>
-                      <tr>
-                      <th>
-                          <div class="flex items-center justify-between gap-1.5">
-                            <p>Date</p>
-                            <div class="inline-flex flex-col space-y-[2px]">
-                              <span class="inline-block">
-                                <svg
-                                  class="fill-current"
-                                  width="10"
-                                  height="5"
-                                  viewBox="0 0 10 5"
-                                  fill="none"
-                                  xmlns="http://www.w3.org/2000/svg"
-                                >
-                                  <path d="M5 0L0 5H10L5 0Z" fill="" />
-                                </svg>
-                              </span>
-                              <span class="inline-block">
-                                <svg
-                                  class="fill-current"
-                                  width="10"
-                                  height="5"
-                                  viewBox="0 0 10 5"
-                                  fill="none"
-                                  xmlns="http://www.w3.org/2000/svg"
-                                >
-                                  <path
-                                    d="M5 5L10 0L-4.37114e-07 8.74228e-07L5 5Z"
-                                    fill=""
-                                  />
-                                </svg>
-                              </span>
-                            </div>
-                          </div>
-                        </th>
-                        <th>
-                          <div class="flex items-center justify-between gap-1.5">
-                            <p>Kategori</p>
-                            <div class="inline-flex flex-col space-y-[2px]">
-                              <span class="inline-block">
-                                <svg
-                                  class="fill-current"
-                                  width="10"
-                                  height="5"
-                                  viewBox="0 0 10 5"
-                                  fill="none"
-                                  xmlns="http://www.w3.org/2000/svg"
-                                >
-                                  <path d="M5 0L0 5H10L5 0Z" fill="" />
-                                </svg>
-                              </span>
-                              <span class="inline-block">
-                                <svg
-                                  class="fill-current"
-                                  width="10"
-                                  height="5"
-                                  viewBox="0 0 10 5"
-                                  fill="none"
-                                  xmlns="http://www.w3.org/2000/svg"
-                                >
-                                  <path
-                                    d="M5 5L10 0L-4.37114e-07 8.74228e-07L5 5Z"
-                                    fill=""
-                                  />
-                                </svg>
-                              </span>
-                            </div>
-                          </div>
-                        </th>
-                        <th>
-                          <div class="flex items-center justify-between gap-1.5">
-                            <p>Nama Transaksi</p>
-                            <div class="inline-flex flex-col space-y-[2px]">
-                              <span class="inline-block">
-                                <svg
-                                  class="fill-current"
-                                  width="10"
-                                  height="5"
-                                  viewBox="0 0 10 5"
-                                  fill="none"
-                                  xmlns="http://www.w3.org/2000/svg"
-                                >
-                                  <path d="M5 0L0 5H10L5 0Z" fill="" />
-                                </svg>
-                              </span>
-                              <span class="inline-block">
-                                <svg
-                                  class="fill-current"
-                                  width="10"
-                                  height="5"
-                                  viewBox="0 0 10 5"
-                                  fill="none"
-                                  xmlns="http://www.w3.org/2000/svg"
-                                >
-                                  <path
-                                    d="M5 5L10 0L-4.37114e-07 8.74228e-07L5 5Z"
-                                    fill=""
-                                  />
-                                </svg>
-                              </span>
-                            </div>
-                          </div>
-                        </th>
-                        <th>
-                          <div class="flex items-center justify-between gap-1.5">
-                            <p>Nominal</p>
-                            <div class="inline-flex flex-col space-y-[2px]">
-                              <span class="inline-block">
-                                <svg
-                                  class="fill-current"
-                                  width="10"
-                                  height="5"
-                                  viewBox="0 0 10 5"
-                                  fill="none"
-                                  xmlns="http://www.w3.org/2000/svg"
-                                >
-                                  <path d="M5 0L0 5H10L5 0Z" fill="" />
-                                </svg>
-                              </span>
-                              <span class="inline-block">
-                                <svg
-                                  class="fill-current"
-                                  width="10"
-                                  height="5"
-                                  viewBox="0 0 10 5"
-                                  fill="none"
-                                  xmlns="http://www.w3.org/2000/svg"
-                                >
-                                  <path
-                                    d="M5 5L10 0L-4.37114e-07 8.74228e-07L5 5Z"
-                                    fill=""
-                                  />
-                                </svg>
-                              </span>
-                            </div>
-                          </div>
-                        </th>                        
-                        <th>
-                          <div class="flex items-center justify-between gap-1.5">
-                            <p>Aksi</p>
-                            <div class="inline-flex flex-col space-y-[2px]">
-                              <span class="inline-block">
-                                <svg
-                                  class="fill-current"
-                                  width="10"
-                                  height="5"
-                                  viewBox="0 0 10 5"
-                                  fill="none"
-                                  xmlns="http://www.w3.org/2000/svg"
-                                >
-                                  <path d="M5 0L0 5H10L5 0Z" fill="" />
-                                </svg>
-                              </span>
-                              <span class="inline-block">
-                                <svg
-                                  class="fill-current"
-                                  width="10"
-                                  height="5"
-                                  viewBox="0 0 10 5"
-                                  fill="none"
-                                  xmlns="http://www.w3.org/2000/svg"
-                                >
-                                  <path
-                                    d="M5 5L10 0L-4.37114e-07 8.74228e-07L5 5Z"
-                                    fill=""
-                                  />
-                                </svg>
-                              </span>
-                            </div>
-                          </div>
-                        </th>
-                        
+                      <tr class="bg-gray-2 text-left dark:bg-meta-4">
+                        <th class="px-4 py-4"></th>
+                        <th class="px-4 py-4">Date</th>
+                        <th class="px-4 py-4">Nama Transaksi</th>
+                        <th class="px-4 py-4">Kategori</th>
+                        <th class="px-4 py-4 text-right">Nominal</th>
                       </tr>
                     </thead>
-                    <tbody>
-                    <?php $no = 1; foreach ($ops as $p): ?>
-                      <tr>
-                        <td><?= $p->tanggal_transaksi ?></td>
-                        <?php 
-                        $kat = $this->Crud_m
-                            ->view_where('operational_kategori', array('nomer_kategori' => $p->kategori))
-                            ->row(); 
-                        ?>
-
-                        <td>
-                            <?= !empty($kat) && !empty($kat->nama_kategori) 
-                                ? $kat->nama_kategori 
-                                : 'Belum di input' ?>
+                    <?php if (empty($grup)): ?>
+                    <tbody><tr><td colspan="5" class="px-4 py-6 text-center text-sm">Belum ada transaksi pada periode ini.</td></tr></tbody>
+                    <?php endif; ?>
+                    <?php foreach ($grup as $kelompok_id => $items):
+                        $p = $items[0];
+                        $banyak = count($items) > 1;
+                        $total_grup = 0;
+                        foreach ($items as $it) { $total_grup += (int) $it->nominal_transaksi; }
+                        $teks_cari = $p->nama_transaksi;
+                        foreach ($items as $it) { $teks_cari .= ' ' . ($it->detail ?? '') . ' ' . ($nama_kat[$it->kategori] ?? ''); }
+                    ?>
+                    <tbody class="grup-op" data-cari="<?= html_escape(mb_strtolower($teks_cari)) ?>">
+                    <?php if ($banyak): ?>
+                      <tr class="border-t bg-blue-50 dark:bg-meta-4">
+                        <td class="px-4 py-4">
+                          <a href="<?= site_url('finance-operational/delete_kelompok/' . $kelompok_id) ?>"
+                             onclick="return confirm('Yakin ingin menghapus transaksi <?= html_escape($p->nama_transaksi) ?> beserta <?= count($items) ?> itemnya?')"
+                             class="bg-red-500 text-white px-2 py-1 rounded hover:bg-red-600"><i class="fa fa-trash"></i></a>
                         </td>
-                        
-                        <td><?= $p->nama_transaksi ?></td>
-                        <td><?= "Rp " . number_format($p->nominal_transaksi, 0, ',', '.'); ?></td>                
-                        <td>
-                        <div class="flex flex-col items-start gap-2 w-max">
-                          <a href="<?= site_url('finance-operational/edit/'. $p->id_session) ?>" class="inline-flex justify-center px-2 py-1 bg-green-500 text-white rounded hover:bg-green-600 min-w-full text-center">
-                            Edit
-                          </a>
-                          <a href="<?= site_url('finance-operational/permanent_delete/'.$p->id_session) ?>" class="inline-flex justify-center bg-red-500 text-white px-2 py-1 rounded hover:bg-red-600 min-w-full text-center" onclick="return confirm('Yakin ingin menghapus <?= $p->nama_transaksi ?> ?')">Hapus</a>
-                        </div>
+                        <td class="px-4 py-4"><?= tgl_indo($p->tanggal_transaksi) ?></td>
+                        <td class="px-4 py-4 font-semibold">
+                          <form method="post" action="<?= site_url('finance-operational/rename_kelompok/' . $kelompok_id) ?>" class="flex flex-wrap items-center gap-2" x-data="{ ubah: false }">
+                            <input type="hidden" name="<?= $this->security->get_csrf_token_name() ?>" value="<?= $this->security->get_csrf_hash() ?>">
+                            <span x-show="!ubah"><?= html_escape($p->nama_transaksi) ?> <span class="text-xs font-normal text-gray-500">(<?= count($items) ?> item)</span></span>
+                            <input x-show="ubah" x-cloak type="text" name="nama_transaksi" value="<?= html_escape($p->nama_transaksi) ?>" maxlength="255" class="rounded border px-2 py-1 font-normal" required :disabled="!ubah">
+                            <input x-show="ubah" x-cloak type="date" name="tanggal_transaksi" value="<?= html_escape($p->tanggal_transaksi) ?>" class="rounded border px-2 py-1 font-normal" required :disabled="!ubah">
+                            <button type="button" x-show="!ubah" @click="ubah = true" class="text-xs font-normal text-blue-600 hover:underline" title="Ubah nama dan tanggal transaksi"><i class="fa fa-pen"></i> Ubah</button>
+                            <button type="submit" x-show="ubah" x-cloak class="rounded bg-green-500 px-2 py-1 text-xs font-normal text-white hover:bg-green-600">Simpan</button>
+                            <button type="button" x-show="ubah" x-cloak @click="ubah = false" class="rounded bg-gray-400 px-2 py-1 text-xs font-normal text-white hover:bg-gray-500">Batal</button>
+                          </form>
                         </td>
+                        <td class="px-4 py-4"></td>
+                        <td class="px-4 py-4 text-right font-semibold">Rp <?= number_format($total_grup, 0, ',', '.') ?></td>
                       </tr>
-                      
-                      <?php endforeach; ?>                      
+                      <?php foreach ($items as $it):
+                          $item_txt = trim(preg_replace('/(\s*-\s*)+$/u', '', trim((string) ($it->detail ?? '')))); ?>
+                      <tr class="hover:bg-gray-100 dark:hover:bg-meta-4 text-sm">
+                        <td class="px-4 py-2"></td>
+                        <td class="px-4 py-2"></td>
+                        <td class="px-4 py-2 pl-8">
+                          <a href="<?= site_url('finance-operational/edit/' . $it->id_session) ?>" class="text-blue-700 hover:underline" title="Klik untuk edit item ini">
+                            <i class="fa fa-pen text-xs"></i> <?= html_escape($item_txt !== '' ? $item_txt : $it->nama_transaksi) ?>
+                          </a>
+                        </td>
+                        <td class="px-4 py-2"><?= html_escape($nama_kat[$it->kategori] ?? 'Belum di input') ?></td>
+                        <td class="px-4 py-2 text-right">Rp <?= number_format($it->nominal_transaksi, 0, ',', '.') ?></td>
+                      </tr>
+                      <?php endforeach; ?>
+                    <?php else:
+                        $item_txt = trim(preg_replace('/(\s*-\s*)+$/u', '', trim((string) ($p->detail ?? '')))); ?>
+                      <tr class="hover:bg-gray-100 dark:hover:bg-meta-4 border-t">
+                        <td class="px-4 py-4">
+                          <a href="<?= site_url('finance-operational/permanent_delete/' . $p->id_session) ?>"
+                             onclick="return confirm('Yakin ingin menghapus <?= html_escape($p->nama_transaksi) ?> ?')"
+                             class="bg-red-500 text-white px-2 py-1 rounded hover:bg-red-600"><i class="fa fa-trash"></i></a>
+                        </td>
+                        <td class="px-4 py-4"><?= tgl_indo($p->tanggal_transaksi) ?></td>
+                        <td class="px-4 py-4">
+                          <a href="<?= site_url('finance-operational/edit/' . $p->id_session) ?>" class="inline-flex items-center gap-1 bg-blue-100 text-blue-700 px-2 py-1 rounded hover:bg-blue-200" title="Klik untuk edit">
+                            <i class="fa fa-pen text-sm"></i>
+                            <?= html_escape($p->nama_transaksi) ?><?= $item_txt !== '' ? ' - ' . html_escape($item_txt) : '' ?>
+                          </a>
+                        </td>
+                        <td class="px-4 py-4"><?= html_escape($nama_kat[$p->kategori] ?? 'Belum di input') ?></td>
+                        <td class="px-4 py-4 text-right">Rp <?= number_format($p->nominal_transaksi, 0, ',', '.') ?></td>
+                      </tr>
+                    <?php endif; ?>
                     </tbody>
+                    <?php endforeach; ?>
                   </table>
                 </div>
               </div>
-              <!-- ====== Data Table Two End -->                
+              <!-- ====== Daftar transaksi End -->
             </div>
           </div>
         </div>
@@ -318,32 +206,14 @@
     <!-- ===== Content Area End ===== -->
   </div>
   <script defer src="<?php echo base_url()?>assets/backend/bundle.js"></script>
-  <script type="text/javascript">
-  $(function () {
-      $("#operationalTable").DataTable({
-        "paging": true,
-        "lengthChange": false,
-        "searching": true,
-        "ordering": true,
-        "info": true,
-        "autoWidth": true,
-        "responsive": true,
-        // Kolom Date (index 0) diurutkan turun (data terbaru dulu) saat halaman
-        // dibuka -- tanpa ini DataTables default-nya urut naik dari kolom
-        // pertama, jadi kelihatan ASC walau query PHP-nya sudah DESC.
-        "order": [[0, "desc"]],
-        // Mode mobile: kolom yang disembunyikan responsive diurutkan dari prioritas terendah;
-        // Nama Transaksi (kolom 2) paling akhir disembunyikan supaya selalu langsung terbaca.
-        "columnDefs": [
-          { "responsivePriority": 1, "targets": 2 },
-          { "responsivePriority": 2, "targets": 3 },
-          { "responsivePriority": 3, "targets": 4 },
-          { "responsivePriority": 4, "targets": 0 },
-          { "responsivePriority": 5, "targets": 1 }
-        ],
-
+  <script>
+  // Pencarian sederhana: sembunyikan transaksi (judul + semua itemnya) yang tidak cocok
+  document.getElementById('cariOperational').addEventListener('input', function () {
+      var q = this.value.trim().toLowerCase();
+      document.querySelectorAll('#operationalTable tbody.grup-op').forEach(function (t) {
+          t.style.display = (q === '' || t.dataset.cari.indexOf(q) !== -1) ? '' : 'none';
       });
   });
-</script>
+  </script>
 </body>
 </html>

@@ -1021,6 +1021,17 @@ ada 2 penyebab terpisah yang ketemu berurutan:
 
 ---
 
+## 2026-11-26 — Finance Operational: transaksi multi-item (disalin dari mantradekor)
+
+- Form tambah/edit Finance Operational seperti mantradekor: satu transaksi (nama, tanggal) berisi beberapa item (kategori yang bisa dicari, nama item, harga, qty, total otomatis). Item berkategori 6201.01 menampilkan pilihan Staff, 6100.02 menampilkan Penerima Komisi (per item). Daftar transaksi dikelompokkan per judul (ubah nama+tanggal, hapus seluruh transaksi) + kotak cari; sortir bulanan tetap.
+- Beda dengan mantradekor: field **Periode** (operational_acc_periode) tetap ada di form dan berlaku ke semua item (dipakai Sales & Marketing).
+- Perbaikan: `create()`/`edit()` memanggil `cek_session_akses_developer('user', …)` yang mengalihkan semua level selain Developer ke Dashboard; panggilan itu dihapus (akses tetap dibatasi per level di cabang masing-masing).
+- Kode: `Crud_finance_operational` (`_item_rows_op`, `_periode_post`, `store`, `update`, `rename_kelompok`, `delete_kelompok`), views `operational/create|edit|index.php`, 2 route baru.
+- **Migrasi di production**: `db/2026-11-26_operational_acc_detail_kelompok.sql` (kolom `detail` & `kelompok_id`). Tanpa migrasi transaksi tetap tersimpan tanpa detail/kelompok.
+- Diuji lokal (Staff Accounting): simpan 2 item (jurnal cocok), tampil di daftar, edit + tambah item, periode tersimpan, ubah nama+tanggal massal, hapus kelompok. Belum diuji: item 6201.01/6100.02 dengan staff/penerima komisi.
+
+---
+
 ## Catatan Insiden (untuk konteks, bukan tindak lanjut)
 
 - Sempat salah restore password test di DB lokal (`db_erpmaid`) beberapa

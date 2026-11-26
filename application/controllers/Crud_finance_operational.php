@@ -27,6 +27,97 @@ class crud_finance_operational extends CI_Controller {
     }
 
 
+    // Baca input item_* dari form (tambah & edit), kembalikan baris yang lengkap saja.
+    private function _item_rows_op($detail_umum) {
+        $item_kategori = (array) $this->input->post('item_kategori');
+        $item_nama     = (array) $this->input->post('item_nama');
+        $item_harga    = (array) $this->input->post('item_harga');
+        $item_qty      = (array) $this->input->post('item_qty');
+        $item_staff    = (array) $this->input->post('item_staff');
+        $item_komisi   = (array) $this->input->post('item_komisi');
+
+        $rows = [];
+        foreach ($item_nama as $i => $nama_item) {
+            $nama_item = trim((string) $nama_item);
+            $harga = (int) str_replace('.', '', isset($item_harga[$i]) ? $item_harga[$i] : '0');
+            $qty   = (float) str_replace(',', '.', isset($item_qty[$i]) ? $item_qty[$i] : '0');
+            $kat   = isset($item_kategori[$i]) ? $item_kategori[$i] : '';
+            if ($nama_item === '' || $harga <= 0 || $qty <= 0 || $kat === '' || $kat === '-') {
+                continue;
+            }
+            $rows[] = [
+                'kategori' => $kat,
+                'nominal'  => (int) round($harga * $qty),
+                'detail'   => mb_substr($nama_item . ' (' . $qty . ' x ' . number_format($harga, 0, ',', '.') . ')'
+                              . ($detail_umum !== '' ? ' - ' . $detail_umum : ''), 0, 255),
+                // Kategori 6201.01 (Biaya Gaji, Lembur & THR) dikaitkan ke staff, 6100.02 (komisi) ke penerima komisi
+                'staff'    => staff_id_transaksi_operasional($kat, isset($item_staff[$i]) ? $item_staff[$i] : '', isset($item_komisi[$i]) ? $item_komisi[$i] : ''),
+            ];
+        }
+        return $rows;
+    }
+
+    // Periode (operational_acc_periode) dipilih satu kali di form dan berlaku ke semua item; hanya angka id yang diterima
+    private function _periode_post() {
+        $p = trim((string) $this->input->post('periode'));
+        return preg_match('/^\d{1,10}$/', $p) ? $p : '';
+    }
+
+    // Ubah nama + tanggal satu transaksi (kelompok) -> berlaku ke semua item di dalamnya (operational_acc + accounting).
+    public function rename_kelompok($kelompok_id) {
+        $kembali = 'finance-operational';
+        if (!in_array($this->session->level, ['1', '2', '3', '4'], true) || !$this->db->field_exists('kelompok_id', 'operational_acc')
+            || $this->input->method() !== 'post') {
+            redirect($kembali);
+            return;
+        }
+
+        $nama = trim((string) $this->input->post('nama_transaksi'));
+        if ($nama === '') {
+            $this->session->set_flashdata('Error', 'Nama transaksi tidak boleh kosong.');
+            redirect($kembali);
+            return;
+        }
+        $nama = mb_substr($nama, 0, 255);
+
+        $tanggal = trim((string) $this->input->post('tanggal_transaksi'));
+        $d = DateTime::createFromFormat('Y-m-d', $tanggal);
+        if (!$d || $d->format('Y-m-d') !== $tanggal) {
+            $tanggal = null; // kosong/tidak valid -> tanggal tidak diubah
+        }
+
+        $ids = array_column($this->db->select('id_session')->get_where('operational_acc', ['kelompok_id' => $kelompok_id])->result_array(), 'id_session');
+        if (!empty($ids)) {
+            $op  = ['nama_transaksi' => $nama];
+            $acc = ['accounting_nama_transaksi' => $nama];
+            if ($tanggal !== null) {
+                $op['tanggal_transaksi'] = $tanggal;
+                $acc['accounting_tanggal'] = $tanggal;
+            }
+            $this->db->where('kelompok_id', $kelompok_id)->update('operational_acc', $op);
+            $this->db->where_in('accounting_id_session', $ids)->update('accounting', $acc);
+            $this->session->set_flashdata('Success', 'Nama dan tanggal transaksi berhasil diubah.');
+        }
+        redirect($kembali);
+    }
+
+    // Hapus satu transaksi beserta semua itemnya.
+    public function delete_kelompok($kelompok_id) {
+        if (!in_array($this->session->level, ['1', '2', '3', '4'], true) || !$this->db->field_exists('kelompok_id', 'operational_acc')) {
+            redirect('finance-operational');
+            return;
+        }
+
+        $rows = $this->db->get_where('operational_acc', ['kelompok_id' => $kelompok_id])->result();
+        foreach ($rows as $r) {
+            $this->Operational_model->delete_permanent($r->id_session);
+            $this->Operational_model->delete_accounting($r->id_session);
+        }
+
+        $this->session->set_flashdata('Success', empty($rows) ? 'Transaksi tidak ditemukan.' : 'Transaksi beserta ' . count($rows) . ' itemnya berhasil dihapus.');
+        redirect('finance-operational');
+    }
+
     public function get_data() {
         $list = $this->Operational_model->get_datatables();
         $data = array();
@@ -77,7 +168,6 @@ class crud_finance_operational extends CI_Controller {
 
     public function create() {
         if ($this->session->level=='1' OR $this->session->level=='2' OR $this->session->level=='3' OR $this->session->level=='5'){
-            cek_session_akses_developer('user',$this->session->id_session);
             $data['kategori'] = $this->Operational_model->view_ordering('operational_kategori','nomer_kategori','asc');
             $data['periode'] = $this->Operational_model->view_ordering('operational_acc_periode','operational_acc_periode_id','asc');
             $data['crew_list'] = $this->Users2_model->get_all_staff_gaji_user();
@@ -87,6 +177,7 @@ class crud_finance_operational extends CI_Controller {
         }else if($this->session->level=='4'){
             cek_session_akses_staff_admin('user',$this->session->id_session);
             $data['kategori'] = $this->Operational_model->view_ordering('operational_kategori','nomer_kategori','asc');
+            $data['periode'] = $this->Operational_model->view_ordering('operational_acc_periode','operational_acc_periode_id','asc');
             $data['crew_list'] = $this->Users2_model->get_all_staff_gaji_user();
             $data['komisi_list'] = $this->Users2_model->get_all_user_aktif();
             $this->load->view('operational/create', $data);
@@ -117,29 +208,55 @@ class crud_finance_operational extends CI_Controller {
                       $agent = 'Unidentified User Agent';
                 }
 
-        $nominal = str_replace('.', '', $this->input->post('nominal'));
-        $kategori = $this->input->post('kategori');
-        $nama_transaksi =  $this->input->post('nama_transaksi');
         $tanggal = $this->input->post('tgl_transaksi');
-        // Kategori 6201.01 = "Biaya Gaji, Lembur & THR" -- form menampilkan pilihan
-        // Staff (crew) buat kategori ini, jadi transaksinya bisa dikaitkan ke user.
-        // Kategori lain tidak menampilkan input ini, jadi post-nya kosong -> null.
-        $staff_id_session = $this->input->post('staff_id_session');
+        $nama_transaksi = trim((string) $this->input->post('nama_transaksi'));
+        $detail_umum = trim((string) $this->input->post('detail'));
 
-        $data = array(
-            'id_session'    => $id_session2,
-            'nama_transaksi'  => $nama_transaksi,
-            'tanggal_transaksi'  => $tanggal,
-            'nominal_transaksi'        => $nominal,
-            'kategori'    => $kategori,
-            'staff_id_session' => staff_id_transaksi_operasional($kategori, $staff_id_session, $this->input->post('komisi_id_session')),
-            'periode'    => $this->input->post('periode'),
-            'create_by'     => $this->session->id_session,
-            'create_date'   => $date_create
-        );
+        // Form berisi banyak item (kategori, nama item, harga, qty). Tiap item jadi satu baris operational_acc
+        // (jurnal accounting per kategori), semuanya berbagi judul + tanggal + kelompok_id yang sama.
+        $rows = $this->_item_rows_op($detail_umum);
 
-        // Insert ke tabel projects
-        $this->Operational_model->insert($data);
+        if ($nama_transaksi === '' || empty($rows)) {
+            $this->session->set_flashdata('Error', 'Isi nama transaksi dan minimal satu item dengan lengkap');
+            redirect('finance-operational/create');
+            return;
+        }
+
+        // Kolom detail & kelompok_id berasal dari migrasi; kalau belum dijalankan di database, tetap bisa menyimpan
+        $punya_detail   = $this->db->field_exists('detail', 'operational_acc');
+        $punya_kelompok = $this->db->field_exists('kelompok_id', 'operational_acc');
+        $kelompok_id = hash('sha256', bin2hex(random_bytes(16)));
+
+        $id_session2 = null;
+        $data_accounting_list = [];
+        foreach ($rows as $r) {
+            $id_item = hash('sha256', bin2hex(random_bytes(16)));
+            if ($id_session2 === null) { $id_session2 = $id_item; }
+
+            $data = array(
+                'id_session'    => $id_item,
+                'nama_transaksi'  => $nama_transaksi,
+                'tanggal_transaksi'  => $tanggal,
+                'nominal_transaksi'        => $r['nominal'],
+                'kategori'    => $r['kategori'],
+                'staff_id_session' => $r['staff'],
+                'periode'    => $this->_periode_post(),
+                'create_by'     => $this->session->id_session,
+                'create_date'   => $date_create
+            );
+            if ($punya_detail)   { $data['detail'] = $r['detail']; }
+            if ($punya_kelompok) { $data['kelompok_id'] = $kelompok_id; }
+
+            $this->Operational_model->insert($data);
+
+            $data_accounting_list[$id_item] = array(
+                'accounting_id_session' => $id_item,
+                'accounting_nomer_kategori' => $r['kategori'],
+                'accounting_nominal' => $r['nominal'],
+                'accounting_tanggal' => $tanggal,
+                'accounting_nama_transaksi'=> $nama_transaksi
+            );
+        }
 
         $ip = $this->input->ip_address();
         $location = get_location_from_ip($ip);
@@ -157,19 +274,10 @@ class crud_finance_operational extends CI_Controller {
         $this->Users2_model->insert_log_activity($data_log);   
 
 
-         $data_accounting = array(
+        foreach ($data_accounting_list as $id_item => $data_accounting) {
+            $this->Operational_model->insert_accounting($id_item, $data_accounting);
+        }
 
-            'accounting_id_session' => $id_session2,
-            'accounting_nomer_kategori' => $kategori,
-            'accounting_nominal' => $nominal,
-            'accounting_tanggal' => $tanggal,
-            'accounting_nama_transaksi'=> $nama_transaksi
-            
-        );
-
-        $this->Operational_model->insert_accounting($id_session2, $data_accounting);
-
-    
         $this->session->set_flashdata('Success', 'Berhasil dibuat');
         redirect('finance-operational');
     }
@@ -195,7 +303,6 @@ class crud_finance_operational extends CI_Controller {
 
     public function edit($id_session) {
         if ($this->session->level=='1' OR $this->session->level=='2' OR $this->session->level=='3' OR $this->session->level=='5'){
-            cek_session_akses_developer('user',$this->session->id_session);
             $data['kategori'] = $this->Crud_m->view_ordering('operational_kategori','nomer_kategori','asc');
             $data['periode'] = $this->Crud_m->view_ordering('operational_acc_periode','operational_acc_periode_id','asc');
             $data['pc'] = $this->Operational_model->get_operational_by_session($id_session);
@@ -205,10 +312,9 @@ class crud_finance_operational extends CI_Controller {
 
         }else if($this->session->level=='4'){
             cek_session_akses_staff_admin('user',$this->session->id_session);
-            $data['level'] = $this->Crud_m->view_ordering('user_level','user_level_id','asc');
-            $data['crews'] = $this->Crud_m->view_ordering('crews','id','asc');
-            $data['clients'] = $this->Crud_m->view_ordering('clients','id','asc');
-            $data['pc'] = $this->Users2_model->get_users_by_session($id_session);
+            $data['kategori'] = $this->Crud_m->view_ordering('operational_kategori','nomer_kategori','asc');
+            $data['periode'] = $this->Crud_m->view_ordering('operational_acc_periode','operational_acc_periode_id','asc');
+            $data['pc'] = $this->Operational_model->get_operational_by_session($id_session);
             $data['crew_list'] = $this->Users2_model->get_all_staff_gaji_user();
             $data['komisi_list'] = $this->Users2_model->get_all_user_aktif();
             $this->load->view('operational/edit', $data);
@@ -317,74 +423,114 @@ class crud_finance_operational extends CI_Controller {
        
     }
 
+
+    // Simpan edit satu item transaksi. Item pertama di form memperbarui baris ini; item tambahan disimpan
+    // sebagai baris baru di kelompok (judul) yang sama. Nama & tanggal menyebar ke semua item kelompok.
     public function update($id_session) {
+        if (!in_array($this->session->level, ['1', '2', '3', '4'], true)) {
+            redirect(base_url());
+            return;
+        }
 
-        if ($this->agent->is_browser()) // Agent untuk fitur di log activity
-                {
-                      $agent = 'Desktop ' .$this->agent->browser().' '.$this->agent->version();
-                }
-                elseif ($this->agent->is_robot())
-                {
-                      $agent = $this->agent->robot();
-                }
-                elseif ($this->agent->is_mobile())
-                {
-                      $agent = 'Mobile' .$this->agent->mobile().''.$this->agent->version();
-                }
-                else
-                {
-                      $agent = 'Unidentified User Agent';
-                }
+        $lama = $this->Operational_model->get_operational_by_session($id_session);
+        if (!$lama) {
+            show_error('Transaksi tidak ditemukan.', 404);
+            return;
+        }
 
-        $nominal = str_replace('.', '', $this->input->post('nominal_transaksi'));
-        $kategori = $this->input->post('kategori');
-        $nama_transaksi =  $this->input->post('nama_transaksi');
-        $tanggal = $this->input->post('tanggal_transaksi');
-        $staff_id_session = $this->input->post('staff_id_session');
+        $nama_transaksi = trim((string) $this->input->post('nama_transaksi'));
+        $tanggal = $this->input->post('tgl_transaksi');
+        $detail_umum = trim((string) $this->input->post('detail'));
+        $rows = $this->_item_rows_op($detail_umum);
 
-        $data = array(
-            'nama_transaksi'  => $nama_transaksi,
-            'tanggal_transaksi'  => $tanggal,
-            'nominal_transaksi'        => $nominal,
-            'kategori'    => $kategori,
-            'staff_id_session' => staff_id_transaksi_operasional($kategori, $staff_id_session, $this->input->post('komisi_id_session')),
-            'periode'    => $this->input->post('periode')
-            );
-         
-        $this->Operational_model->update_operational($id_session, $data);
+        if ($nama_transaksi === '' || empty($rows)) {
+            $this->session->set_flashdata('Error', 'Isi nama transaksi dan minimal satu item dengan lengkap');
+            redirect('finance-operational/edit/' . $id_session);
+            return;
+        }
 
-        $status = 'Edit Operational';
+        if ($this->agent->is_browser()) {
+            $agent = 'Desktop ' . $this->agent->browser() . ' ' . $this->agent->version();
+        } elseif ($this->agent->is_robot()) {
+            $agent = $this->agent->robot();
+        } elseif ($this->agent->is_mobile()) {
+            $agent = 'Mobile' . $this->agent->mobile() . '' . $this->agent->version();
+        } else {
+            $agent = 'Unidentified User Agent';
+        }
+
+        $punya_detail   = $this->db->field_exists('detail', 'operational_acc');
+        $punya_kelompok = $this->db->field_exists('kelompok_id', 'operational_acc');
+
+        // Kelompok item ini; kalau transaksi lama belum punya dan ada item tambahan, buat kelompok baru supaya mereka menyatu
+        $kelompok_id = $punya_kelompok && !empty($lama->kelompok_id) ? $lama->kelompok_id : null;
+        if ($kelompok_id === null && $punya_kelompok && count($rows) > 1) {
+            $kelompok_id = hash('sha256', bin2hex(random_bytes(16)));
+        }
+
+        $date_create = date('Y-m-d H:i:s');
+        foreach ($rows as $n => $r) {
+            if ($n === 0) {
+                $id_item = $id_session;
+                $ubah = [
+                    'nama_transaksi'    => $nama_transaksi,
+                    'tanggal_transaksi' => $tanggal,
+                    'nominal_transaksi' => $r['nominal'],
+                    'kategori'          => $r['kategori'],
+                    'staff_id_session'  => $r['staff'],
+                    'periode'           => $this->_periode_post(),
+                ];
+                if ($punya_detail) { $ubah['detail'] = $r['detail']; }
+                if ($kelompok_id !== null && empty($lama->kelompok_id)) { $ubah['kelompok_id'] = $kelompok_id; }
+                $this->Operational_model->update_operational($id_session, $ubah);
+            } else {
+                $id_item = hash('sha256', bin2hex(random_bytes(16)));
+                $baru = [
+                    'id_session'        => $id_item,
+                    'nama_transaksi'    => $nama_transaksi,
+                    'tanggal_transaksi' => $tanggal,
+                    'nominal_transaksi' => $r['nominal'],
+                    'kategori'          => $r['kategori'],
+                    'staff_id_session'  => $r['staff'],
+                    'periode'           => $this->_periode_post(),
+                    'create_by'         => $this->session->id_session,
+                    'create_date'       => $date_create,
+                ];
+                if ($punya_detail) { $baru['detail'] = $r['detail']; }
+                if ($kelompok_id !== null) { $baru['kelompok_id'] = $kelompok_id; }
+                $this->Operational_model->insert($baru);
+            }
+
+            $this->Operational_model->insert_accounting($id_item, [
+                'accounting_id_session' => $id_item,
+                'accounting_nomer_kategori' => $r['kategori'],
+                'accounting_nominal' => $r['nominal'],
+                'accounting_tanggal' => $tanggal,
+                'accounting_nama_transaksi' => $nama_transaksi,
+            ]);
+        }
+
+        // Nama & tanggal berlaku ke semua item dalam kelompok (operational_acc + accounting)
+        if ($kelompok_id !== null) {
+            $ids = array_column($this->db->select('id_session')->get_where('operational_acc', ['kelompok_id' => $kelompok_id])->result_array(), 'id_session');
+            if (!empty($ids)) {
+                $this->db->where('kelompok_id', $kelompok_id)->update('operational_acc', ['nama_transaksi' => $nama_transaksi, 'tanggal_transaksi' => $tanggal]);
+                $this->db->where_in('accounting_id_session', $ids)->update('accounting', ['accounting_nama_transaksi' => $nama_transaksi, 'accounting_tanggal' => $tanggal]);
+            }
+        }
+
         $ip = $this->input->ip_address();
         $location = get_location_from_ip($ip);
-        $ip_with_location = $ip . "<br>(" . $location . ")";
-
-        $data_log = array(
-
-            'log_activity_user_id'=>$this->session->id_session,
+        $this->Operational_model->insert_log_activity([
+            'log_activity_user_id' => $this->session->id_session,
             'log_activity_modul' => 'Operational/edit',
             'log_activity_document_no' => $id_session,
-            'log_activity_status' => $status,
+            'log_activity_status' => 'Edit Operational',
             'log_activity_waktu' => date('Y-m-d H:i:s'),
-            'log_activity_platform'=> $agent,
-            'log_activity_ip'=> $ip_with_location
-            
-        );
+            'log_activity_platform' => $agent,
+            'log_activity_ip' => $ip . "<br>(" . $location . ")",
+        ]);
 
-        $this->Operational_model->insert_log_activity($data_log);
-
-
-        $data_accounting = array(
-
-            'accounting_id_session' => $id_session,
-            'accounting_nomer_kategori' => $kategori,
-            'accounting_nominal' => $nominal,
-            'accounting_tanggal' => $tanggal,
-            'accounting_nama_transaksi'=> $nama_transaksi
-            
-        );
-
-        $this->Operational_model->insert_accounting($id_session, $data_accounting);
-    
         $this->session->set_flashdata('Success', 'Operational berhasil diupdate');
         redirect('finance-operational');
     }

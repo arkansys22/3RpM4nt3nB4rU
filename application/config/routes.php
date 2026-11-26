@@ -82,6 +82,8 @@ $route['finance-operational/edit2/(:any)'] = 'crud_finance_operational/edit2/$1'
 $route['finance-operational/update/(:any)'] = 'crud_finance_operational/update/$1'; // Mengupdate user
 $route['finance-operational/update2/(:any)'] = 'crud_finance_operational/update2/$1'; // Mengupdate user
 $route['finance-operational/permanent_delete/(:any)'] = 'crud_finance_operational/permanent_delete/$1'; // Hapus permanen user
+$route['finance-operational/rename_kelompok/(:any)'] = 'crud_finance_operational/rename_kelompok/$1'; // Ubah nama+tanggal transaksi (semua item ikut)
+$route['finance-operational/delete_kelompok/(:any)'] = 'crud_finance_operational/delete_kelompok/$1'; // Hapus transaksi beserta semua itemnya
 
 
 $route['rekap-gaji/assign/(:any)'] = 'Crud_kategori_gaji/assign/$1'; // Assign kategori gaji ke satu user

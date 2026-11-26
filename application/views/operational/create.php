@@ -9,7 +9,7 @@
     <script src="https://cdn.tailwindcss.com"></script>
 </head>
 <body
-    x-data="{ page: 'projects', 'loaded': true, 'darkMode': true, 'stickyMenu': false, 'sidebarToggle': false, 'scrollTop': false }"
+    x-data="{ page: 'project', 'loaded': true, 'darkMode': true, 'stickyMenu': false, 'sidebarToggle': false, 'scrollTop': false }"
     x-init="
          darkMode = JSON.parse(localStorage.getItem('darkMode'));
          $watch('darkMode', value => localStorage.setItem('darkMode', JSON.stringify(value)))"
@@ -35,80 +35,99 @@
           <div class="grid grid-cols-12 gap-4 md:gap-6 2xl:gap-9">
             <div class="col-span-12 rounded-sm border border-stroke bg-white px-5 pb-5 pt-7.5 shadow-default dark:border-strokedark dark:bg-boxdark sm:px-7.5">
               <h1 class="text-2xl font-bold mb-4">Tambah Operational Finance</h1>
+              <?php if ($this->session->flashdata('Error')): ?>
+                <div class="mb-4 p-3 rounded-md bg-red-100 text-red-700 text-sm"><?= html_escape($this->session->flashdata('Error')) ?></div>
+              <?php endif; ?>
               <form action="<?= site_url('finance-operational/store') ?>" method="post" class="bg-white p-6 shadow-md rounded">
               <input type="hidden" name="<?= $this->security->get_csrf_token_name() ?>" value="<?= $this->security->get_csrf_hash() ?>">
-                <label class="block mb-2">Nama Transaksi</label>
-                <input type="text" name="nama_transaksi" class="w-full px-4 py-2 border rounded mb-4" required>
 
                 <label class="block mb-2">Tanggal Transaksi</label>
                 <input type="date" name="tgl_transaksi" class="w-full px-4 py-2 border rounded mb-4" required>
-               
-                <label class="block mb-2">Nominal</label>
-                <input type="text" id="formattedNumber" class="w-full px-4 py-2 border rounded mb-4" oninput="formatNumber(this)" name="nominal" required>
 
-                <label class="block mb-2">Kategori</label>
-                <div id="kategoriBox" class="relative mb-4">
-                <button type="button" id="kategoriTombol" class="flex w-full items-center justify-between px-4 py-2 border rounded text-left"><span id="kategoriTeks">-</span><span class="ml-2 text-xs">&#9660;</span></button>
-                <div id="kategoriPanel" class="absolute left-0 right-0 z-50 mt-1 hidden rounded border bg-white shadow-lg dark:bg-boxdark">
-                    <input type="text" id="kategoriCari" placeholder="Cari kategori (kode atau nama)..." autocomplete="off" class="w-full px-4 py-2 border-b outline-none bg-transparent">
-                    <ul id="kategoriDaftar" class="max-h-60 overflow-y-auto"></ul>
-                </div>
-                <select name="kategori" id="kategoriSelect" onchange="toggleStaffGaji(this.value)" tabindex="-1" style="position:absolute;left:0;bottom:0;width:100%;height:1px;opacity:0;pointer-events:none;" required>
-                        <option value="-">-</option>
-                        <?php foreach ($kategori as $p) {
-                              if (empty($kategori)){
-                                echo"
-                                <option value=''>-</option>
-                                <option value='$p[nomer_kategori]'>$p[nomer_kategori] - $p[nama_kategori]</option> ";
-                              }else{
-                                echo"<option value='$p[nomer_kategori]'>$p[nomer_kategori] | $p[nama_kategori]</option>";
-                           }
-                        } ?>
-                </select>
-                </div>
+                <label class="block mb-2">Nama Transaksi</label>
+                <input type="text" name="nama_transaksi" class="w-full px-4 py-2 border rounded mb-4" required>
 
-                <!-- Cuma muncul kalau Kategori = 6201.01 (Biaya Gaji, Lembur & THR) -- transaksi
-                     pembayaran gaji perlu dikaitkan ke satu user crew supaya jelas ini gaji siapa. -->
-                <div id="staffGajiField" class="hidden">
-                    <label class="block mb-2">Staff</label>
-                    <div id="staffBox" class="relative mb-4">
-                    <button type="button" id="staffTombol" class="flex w-full items-center justify-between px-4 py-2 border rounded text-left"><span id="staffTeks">- Pilih Staff -</span><span class="ml-2 text-xs">&#9660;</span></button>
-                    <div id="staffPanel" class="absolute left-0 right-0 z-50 mt-1 hidden rounded border bg-white shadow-lg dark:bg-boxdark">
-                        <input type="text" id="staffCari" placeholder="Cari staff..." autocomplete="off" class="w-full px-4 py-2 border-b outline-none bg-transparent">
-                        <ul id="staffDaftar" class="max-h-60 overflow-y-auto"></ul>
+                <label class="block mb-2 font-semibold">Item Transaksi</label>
+                <div id="itemDaftar" class="mb-2"></div>
+                <button type="button" id="tambahItem" class="mb-4 bg-blue-500 text-white px-4 py-2 rounded hover:bg-blue-600">+ Tambah Item</button>
+
+                <label class="block mb-2">Detail</label>
+                <textarea name="detail" class="w-full px-4 py-2 border rounded mb-4"></textarea>
+
+                <label class="block mb-2 font-semibold">Total Transaksi</label>
+                <input type="text" id="totalTransaksi" class="w-full px-4 py-2 border rounded mb-4 font-semibold bg-gray-100 dark:bg-meta-4" value="Rp 0" readonly>
+
+                <template id="itemTemplate">
+                  <div class="item-baris mb-3 rounded border p-3">
+                    <div class="grid grid-cols-1 gap-3 md:grid-cols-12">
+                      <div class="md:col-span-3">
+                        <label class="block mb-1 text-sm">Kategori</label>
+                        <div class="kat-box relative">
+                          <button type="button" class="kat-tombol flex w-full items-center justify-between px-3 py-2 border rounded text-left"><span class="kat-teks truncate">-- Pilih Kategori --</span><span class="ml-2 text-xs">&#9660;</span></button>
+                          <div class="kat-panel absolute left-0 right-0 z-50 mt-1 hidden rounded border bg-white shadow-lg dark:bg-boxdark">
+                            <input type="text" class="kat-cari w-full px-3 py-2 border-b outline-none bg-transparent" placeholder="Cari kode atau nama..." autocomplete="off">
+                            <ul class="kat-daftar max-h-60 overflow-y-auto"></ul>
+                          </div>
+                        <select name="item_kategori[]" class="item-kategori" tabindex="-1" style="position:absolute;left:0;bottom:0;width:100%;height:1px;opacity:0;pointer-events:none;" required>
+                          <option value="">-- Pilih Kategori --</option>
+                          <?php foreach ($kategori as $p) { ?>
+                          <option value="<?= html_escape($p['nomer_kategori']) ?>"><?= html_escape($p['nomer_kategori']) ?> | <?= html_escape($p['nama_kategori']) ?></option>
+                          <?php } ?>
+                        </select>
+                        </div>
+                      </div>
+                      <div class="md:col-span-3">
+                        <label class="block mb-1 text-sm">Nama Item</label>
+                        <input type="text" name="item_nama[]" class="w-full px-3 py-2 border rounded" required>
+                      </div>
+                      <div class="md:col-span-2">
+                        <label class="block mb-1 text-sm">Harga Satuan</label>
+                        <input type="text" name="item_harga[]" class="item-harga w-full px-3 py-2 border rounded" inputmode="numeric" required>
+                      </div>
+                      <div class="md:col-span-1">
+                        <label class="block mb-1 text-sm">Qty</label>
+                        <input type="number" name="item_qty[]" class="item-qty w-full px-3 py-2 border rounded" min="0.01" step="any" value="1" required>
+                      </div>
+                      <div class="md:col-span-2">
+                        <label class="block mb-1 text-sm">Total</label>
+                        <input type="text" class="item-total w-full px-3 py-2 border rounded bg-gray-100 dark:bg-meta-4" value="Rp 0" readonly>
+                      </div>
+                      <div class="md:col-span-1 flex items-end">
+                        <button type="button" class="item-hapus w-full bg-red-500 text-white px-3 py-2 rounded hover:bg-red-600">Hapus</button>
+                      </div>
                     </div>
-                    <select name="staff_id_session" id="staffSelect" tabindex="-1" style="position:absolute;left:0;bottom:0;width:100%;height:1px;opacity:0;pointer-events:none;">
+
+                    <!-- Hanya muncul kalau kategori item = 6201.01 (Biaya Gaji, Lembur & THR): gaji dikaitkan ke satu staff crew -->
+                    <div class="item-staff-wrap mt-3 hidden md:w-1/2">
+                      <label class="block mb-1 text-sm">Staff</label>
+                      <select name="item_staff[]" class="w-full px-3 py-2 border rounded">
                         <option value="">- Pilih Staff -</option>
                         <?php foreach ($crew_list as $c): ?>
-                        <option value="<?= $c->id_session ?>"><?= htmlspecialchars($c->nama) ?></option>
+                        <option value="<?= html_escape($c->id_session) ?>"><?= html_escape($c->nama) ?></option>
                         <?php endforeach; ?>
-                    </select>
+                      </select>
                     </div>
-                </div>
 
-                <!-- Cuma muncul kalau Kategori = 6100.02 (Biaya komisi) -- pilih user aktif penerima komisi. -->
-                <div id="komisiField" class="hidden">
-                    <label class="block mb-2">Penerima Komisi</label>
-                    <select name="komisi_id_session" class="w-full px-4 py-2 border rounded mb-4">
+                    <!-- Hanya muncul kalau kategori item = 6100.02 (Biaya komisi): pilih user penerima komisi -->
+                    <div class="item-komisi-wrap mt-3 hidden md:w-1/2">
+                      <label class="block mb-1 text-sm">Penerima Komisi</label>
+                      <select name="item_komisi[]" class="w-full px-3 py-2 border rounded">
                         <option value="">- Pilih User -</option>
                         <?php foreach (($komisi_list ?? []) as $u): ?>
-                        <option value="<?= $u->id_session ?>"><?= htmlspecialchars($u->nama) ?></option>
+                        <option value="<?= html_escape($u->id_session) ?>"><?= html_escape($u->nama) ?></option>
                         <?php endforeach; ?>
-                    </select>
-                </div>
+                      </select>
+                    </div>
+                  </div>
+                </template>
+
 
                 <label class="block mb-2">Periode</label>
-                <select name="periode" class="w-full px-4 py-2 border rounded mb-4" required> 
-                        <option value="-">-</option>
-                        <?php foreach ($periode as $p) {
-                              if (empty($periode)){
-                                echo"
-                                <option value=''>-</option>
-                                <option value='$p[operational_acc_periode_id]'> $p[operational_acc_periode_nama]</option> ";
-                              }else{
-                                echo"<option value='$p[operational_acc_periode_id]'>$p[operational_acc_periode_nama]</option>";
-                           }
-                        } ?>
+                <select name="periode" class="w-full px-4 py-2 border rounded mb-4">
+                    <option value="">-</option>
+                    <?php foreach (($periode ?? []) as $p): ?>
+                    <option value="<?= html_escape($p['operational_acc_periode_id']) ?>"<?= isset($pc) && (string) $pc->periode === (string) $p['operational_acc_periode_id'] ? ' selected' : '' ?>><?= html_escape($p['operational_acc_periode_nama']) ?></option>
+                    <?php endforeach; ?>
                 </select>
 
                 <div class="flex flex-col sm:flex-row justify-end">
@@ -124,7 +143,8 @@
     </div>
     <!-- ===== Content Area End ===== -->
   </div>
-  <script defer src="<?php echo base_url()?>assets/backend/bundle.js"></script>
+  <script defer src="<?php echo base_url()?>assets/backend/bundle.js">
+  </script>
   <script>
     function formatNumber(input) {
         let value = input.value.replace(/\D/g, ''); // Hanya angka
@@ -132,129 +152,115 @@
         input.value = value;
     }
 
-    // Field "Staff" cuma relevan buat kategori 6201.01 (Biaya Gaji, Lembur & THR).
-    function toggleStaffGaji(kategoriValue) {
-        var field = document.getElementById('staffGajiField');
-        field.classList.toggle('hidden', kategoriValue !== '6201.01');
-        document.getElementById('komisiField').classList.toggle('hidden', kategoriValue !== '6100.02');
-    }
-    // Jalankan sekali di awal, buat jaga-jaga kalau browser restore nilai select
-    // (mis. tombol back) tanpa memicu event "change".
-    toggleStaffGaji(document.getElementById('kategoriSelect').value);
-
-    // Kategori dengan pencarian di dalam kotak pilihan: klik untuk membuka daftar, ketik untuk menyaring
+    // Item transaksi: tambah/hapus baris, hitung total per item dan total transaksi
     (function () {
-        var select = document.getElementById('kategoriSelect');
-        var box = document.getElementById('kategoriBox');
-        var tombol = document.getElementById('kategoriTombol');
-        var teks = document.getElementById('kategoriTeks');
-        var panel = document.getElementById('kategoriPanel');
-        var cari = document.getElementById('kategoriCari');
-        var daftar = document.getElementById('kategoriDaftar');
-        var semua = Array.prototype.map.call(select.options, function (o) {
-            return { value: o.value, text: o.text };
-        });
+        var daftar = document.getElementById('itemDaftar');
+        var tpl = document.getElementById('itemTemplate');
+        var totalBox = document.getElementById('totalTransaksi');
+        function rp(n) { return 'Rp ' + Math.round(n).toLocaleString('id-ID'); }
+        function angka(s) { return parseInt(String(s).replace(/\D/g, ''), 10) || 0; }
 
-        function pilih(o) {
-            select.value = o.value;
-            teks.textContent = o.text;
-            tutup();
-            select.dispatchEvent(new Event('change'));
+        function hitung() {
+            var total = 0;
+            daftar.querySelectorAll('.item-baris').forEach(function (b) {
+                var sub = angka(b.querySelector('.item-harga').value) * (parseFloat(b.querySelector('.item-qty').value) || 0);
+                b.querySelector('.item-total').value = rp(sub);
+                syncKat(b);
+                total += sub;
+            });
+            totalBox.value = rp(total);
         }
-        function render() {
-            var q = cari.value.trim().toLowerCase();
-            daftar.innerHTML = '';
+        function tambah() {
+            daftar.appendChild(tpl.content.cloneNode(true));
+            hitung();
+        }
+        // Kategori per item: klik untuk membuka daftar, ketik untuk menyaring
+        function syncKat(row) {
+            var sel = row.querySelector('.item-kategori');
+            row.querySelector('.kat-teks').textContent = sel.options[sel.selectedIndex] ? sel.options[sel.selectedIndex].text : '-- Pilih Kategori --';
+            // Pilihan Staff / Penerima Komisi hanya relevan untuk kategori tertentu
+            row.querySelector('.item-staff-wrap').classList.toggle('hidden', sel.value !== '6201.01');
+            row.querySelector('.item-komisi-wrap').classList.toggle('hidden', sel.value !== '6100.02');
+        }
+        function tutupSemuaKat() {
+            daftar.querySelectorAll('.kat-panel').forEach(function (p) { p.classList.add('hidden'); });
+        }
+        function renderKat(box) {
+            var sel = box.querySelector('.item-kategori');
+            var ul = box.querySelector('.kat-daftar');
+            var q = box.querySelector('.kat-cari').value.trim().toLowerCase();
+            ul.innerHTML = '';
             var ada = false;
-            semua.forEach(function (o) {
-                if (q !== '' && o.text.toLowerCase().indexOf(q) === -1) { return; }
+            Array.prototype.forEach.call(sel.options, function (o) {
+                if (o.value === '' || (q !== '' && o.text.toLowerCase().indexOf(q) === -1)) { return; }
                 ada = true;
                 var li = document.createElement('li');
                 li.textContent = o.text;
-                li.className = 'cursor-pointer px-4 py-2 hover:bg-gray-100 dark:hover:bg-meta-4' + (o.value === select.value ? ' font-semibold' : '');
-                li.addEventListener('mousedown', function (e) { e.preventDefault(); pilih(o); });
-                daftar.appendChild(li);
+                li.dataset.value = o.value;
+                li.className = 'cursor-pointer px-3 py-2 hover:bg-gray-100 dark:hover:bg-meta-4' + (o.value === sel.value ? ' font-semibold' : '');
+                ul.appendChild(li);
             });
             if (!ada) {
                 var kosong = document.createElement('li');
                 kosong.textContent = 'Kategori tidak ditemukan';
-                kosong.className = 'px-4 py-2 text-gray-500';
-                daftar.appendChild(kosong);
+                kosong.className = 'px-3 py-2 text-gray-500';
+                ul.appendChild(kosong);
             }
         }
-        function buka() { panel.classList.remove('hidden'); cari.value = ''; render(); cari.focus(); }
-        function tutup() { panel.classList.add('hidden'); }
-
-        teks.textContent = select.options[select.selectedIndex].text;
-        tombol.addEventListener('click', function () { panel.classList.contains('hidden') ? buka() : tutup(); });
-        cari.addEventListener('input', render);
-        cari.addEventListener('keydown', function (e) {
-            if (e.key === 'Escape') { tutup(); tombol.focus(); }
+        function pilihKat(box, value) {
+            var sel = box.querySelector('.item-kategori');
+            sel.value = value;
+            box.querySelector('.kat-panel').classList.add('hidden');
+            syncKat(box.closest('.item-baris'));
+        }
+        daftar.addEventListener('click', function (e) {
+            var tombol = e.target.closest('.kat-tombol');
+            if (tombol) {
+                var box = tombol.closest('.kat-box');
+                var panel = box.querySelector('.kat-panel');
+                var buka = panel.classList.contains('hidden');
+                tutupSemuaKat();
+                if (buka) {
+                    panel.classList.remove('hidden');
+                    box.querySelector('.kat-cari').value = '';
+                    renderKat(box);
+                    box.querySelector('.kat-cari').focus();
+                }
+                return;
+            }
+            var li = e.target.closest('.kat-daftar li');
+            if (li && li.dataset.value) { pilihKat(li.closest('.kat-box'), li.dataset.value); }
+        });
+        daftar.addEventListener('input', function (e) {
+            if (e.target.classList.contains('kat-cari')) { renderKat(e.target.closest('.kat-box')); }
+        });
+        daftar.addEventListener('keydown', function (e) {
+            if (!e.target.classList.contains('kat-cari')) { return; }
+            var box = e.target.closest('.kat-box');
+            if (e.key === 'Escape') { tutupSemuaKat(); }
             if (e.key === 'Enter') {
                 e.preventDefault();
-                var q = cari.value.trim().toLowerCase();
-                var cocok = semua.filter(function (o) { return q === '' || o.text.toLowerCase().indexOf(q) !== -1; });
-                if (cocok.length) { pilih(cocok[0]); }
+                var li = box.querySelector('.kat-daftar li[data-value]');
+                if (li) { pilihKat(box, li.dataset.value); }
             }
         });
-        document.addEventListener('click', function (e) { if (!box.contains(e.target)) { tutup(); } });
-    })();
+        document.addEventListener('click', function (e) { if (!e.target.closest('.kat-box')) { tutupSemuaKat(); } });
 
-    // Staff dengan pencarian di dalam kotak pilihan: klik untuk membuka daftar, ketik untuk menyaring
-    (function () {
-        var select = document.getElementById('staffSelect');
-        var box = document.getElementById('staffBox');
-        var tombol = document.getElementById('staffTombol');
-        var teks = document.getElementById('staffTeks');
-        var panel = document.getElementById('staffPanel');
-        var cari = document.getElementById('staffCari');
-        var daftar = document.getElementById('staffDaftar');
-        var semua = Array.prototype.map.call(select.options, function (o) {
-            return { value: o.value, text: o.text };
+        daftar.addEventListener('input', function (e) {
+            if (e.target.classList.contains('item-harga')) { formatNumber(e.target); }
+            hitung();
         });
-
-        function pilih(o) {
-            select.value = o.value;
-            teks.textContent = o.text;
-            tutup();
-            select.dispatchEvent(new Event('change'));
-        }
-        function render() {
-            var q = cari.value.trim().toLowerCase();
-            daftar.innerHTML = '';
-            var ada = false;
-            semua.forEach(function (o) {
-                if (q !== '' && o.text.toLowerCase().indexOf(q) === -1) { return; }
-                ada = true;
-                var li = document.createElement('li');
-                li.textContent = o.text;
-                li.className = 'cursor-pointer px-4 py-2 hover:bg-gray-100 dark:hover:bg-meta-4' + (o.value === select.value ? ' font-semibold' : '');
-                li.addEventListener('mousedown', function (e) { e.preventDefault(); pilih(o); });
-                daftar.appendChild(li);
-            });
-            if (!ada) {
-                var kosong = document.createElement('li');
-                kosong.textContent = 'Staff tidak ditemukan';
-                kosong.className = 'px-4 py-2 text-gray-500';
-                daftar.appendChild(kosong);
-            }
-        }
-        function buka() { panel.classList.remove('hidden'); cari.value = ''; render(); cari.focus(); }
-        function tutup() { panel.classList.add('hidden'); }
-
-        teks.textContent = select.options[select.selectedIndex].text;
-        tombol.addEventListener('click', function () { panel.classList.contains('hidden') ? buka() : tutup(); });
-        cari.addEventListener('input', render);
-        cari.addEventListener('keydown', function (e) {
-            if (e.key === 'Escape') { tutup(); tombol.focus(); }
-            if (e.key === 'Enter') {
-                e.preventDefault();
-                var q = cari.value.trim().toLowerCase();
-                var cocok = semua.filter(function (o) { return q === '' || o.text.toLowerCase().indexOf(q) !== -1; });
-                if (cocok.length) { pilih(cocok[0]); }
+        daftar.addEventListener('click', function (e) {
+            if (!e.target.classList.contains('item-hapus')) { return; }
+            if (daftar.querySelectorAll('.item-baris').length > 1) {
+                e.target.closest('.item-baris').remove();
+                hitung();
             }
         });
-        document.addEventListener('click', function (e) { if (!box.contains(e.target)) { tutup(); } });
+        document.getElementById('tambahItem').addEventListener('click', tambah);
+        tambah();
     })();
   </script>
+
 </body>
 </html>
