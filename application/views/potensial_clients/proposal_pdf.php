@@ -473,7 +473,7 @@ $days_to_event = $diff->days;
 	</div><br>
         
         <?php }else{ ?>		
-<div><i>Harga dapat berubah sewaktu-waktu jika belum melakukan pembayaran pertama untuk kunci harga. Bonus dan Cashback berlaku hanya sampai H+5 setelah penawaran ini diberikan. Dan besaran bonus dan cashback setiap harinya berkurang Rp 200.000. Jadi segera lakukan pembayaran pertama dan amankan bonus dan cashbacknya.</i></div><br>
+<div><i>Harga dapat berubah sewaktu-waktu jika belum melakukan pembayaran pertama untuk kunci harga. Bonus dan Cashback berlaku hanya sampai H+5 setelah penawaran ini diberikan. Jadi segera lakukan pembayaran pertama dan amankan bonus dan cashbacknya.</i></div><br>
 <?php }?>
 <div class="section-title">
 Ketentuan Pembayaran
