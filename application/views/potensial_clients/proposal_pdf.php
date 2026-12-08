@@ -279,9 +279,6 @@ Halaman <span class="page-number"></span>
 Proposal Penawaran
 </div>
 
-<div class="cover-sub">
-Wedding Package
-</div>
 
 <div class="cover-client">
 <?= $pc->pc_name ?>
