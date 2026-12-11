@@ -49,7 +49,7 @@
                 <select name="detail" class="w-full px-4 py-2 border rounded mb-4" required> 
                         <option value="-">-</option>
                         <?php foreach ($crews as $p) {
-                              if ($project->crews_idsession == $p['id_session']){
+                              if (($project->crews_idsession ?? null) == $p['id_session']){
                                 echo"<option selected='selected' value='$p[id_session]'>$p[role] - $p[crew_name]</option> ";
                               }else{
                                 echo"<option value='$p[id_session]'>$p[role] | $p[crew_name]</option>";

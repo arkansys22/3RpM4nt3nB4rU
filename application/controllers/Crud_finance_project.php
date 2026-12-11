@@ -77,26 +77,39 @@ class Crud_finance_project extends CI_Controller {
         }
     }
 
+    // Daftar crew untuk form transaksi crew: hanya yang BELUM punya transaksi crew di project ini
+    // (transaksi crew menyimpan id_session crew di kolom detail). $kecuali = crew milik transaksi yang sedang diedit, tetap ditampilkan.
+    private function _crew_belum_ada($crews, $project_id_session, $kecuali = null) {
+        $sudah = [];
+        foreach ($this->finance_project_model->get_all_projectacc($project_id_session) as $t) {
+            $d = trim((string) $t->detail);
+            if ($d !== '' && $d !== '-') { $sudah[$d] = true; }
+        }
+        return array_values(array_filter((array) $crews, function ($c) use ($sudah, $kecuali) {
+            return !isset($sudah[$c['id_session']]) || ($kecuali !== null && (string) $kecuali === (string) $c['id_session']);
+        }));
+    }
+
     public function create2($id_session) {
         if ($this->session->level == '1') {
             cek_session_akses_developer('project-acc', $this->session->id_session);
             $data['project'] = $this->project_model->get_project_by_session($id_session);
             $data['kategori'] = $this->project_model->view_ordering('operational_kategori','nomer_kategori','asc');
-            $data['crews'] = $this->finance_project_model->view_join_where('crew_projects', $id_session, 'crews', 'crew_id', 'id_session');
+            $data['crews'] = $this->_crew_belum_ada($this->finance_project_model->view_join_where('crew_projects', $id_session, 'crews', 'crew_id', 'id_session'), $id_session);
             $this->load->view('projectacc/create_crew', $data);
 
         } else if ($this->session->level == '2') {
             cek_session_akses_administrator('project-acc', $this->session->id_session);
             $data['project'] = $this->project_model->get_project_by_session($id_session);
             $data['kategori'] = $this->project_model->view_ordering('operational_kategori','nomer_kategori','asc');
-            $data['crews'] = $this->finance_project_model->view_join_where('crew_projects', $id_session, 'crews', 'crew_id', 'id_session');
+            $data['crews'] = $this->_crew_belum_ada($this->finance_project_model->view_join_where('crew_projects', $id_session, 'crews', 'crew_id', 'id_session'), $id_session);
             $this->load->view('projectacc/create_crew', $data);
 
         } else if ($this->session->level == '3') {
             cek_session_akses_staff_accounting('project-acc', $this->session->id_session);
             $data['project'] = $this->project_model->get_project_by_session($id_session);
             $data['kategori'] = $this->project_model->view_ordering('operational_kategori','nomer_kategori','asc');
-            $data['crews'] = $this->finance_project_model->view_join_where('crew_projects', $id_session, 'crews', 'crew_id', 'id_session');
+            $data['crews'] = $this->_crew_belum_ada($this->finance_project_model->view_join_where('crew_projects', $id_session, 'crews', 'crew_id', 'id_session'), $id_session);
             $this->load->view('projectacc/create_crew', $data);
 
         } else if ($this->session->level == '4') {
@@ -572,7 +585,7 @@ class Crud_finance_project extends CI_Controller {
             $data['project'] = $this->project_model->get_project_by_session($project_id_session);
             $data['kategori'] = $this->Crud_m->view_ordering('operational_kategori','nomer_kategori','asc');
             $data['transaction'] = $this->finance_project_model->get_transaction_by_ids($project_id_session, $id_session);
-            $data['crews'] = $this->finance_project_model->view_join_where('crew_projects', $project_id_session, 'crews', 'crew_id', 'id_session');
+            $data['crews'] = $this->_crew_belum_ada($this->finance_project_model->view_join_where('crew_projects', $project_id_session, 'crews', 'crew_id', 'id_session'), $project_id_session, $data['transaction']->detail ?? null);
             $this->load->view('projectacc/edit_crew', $data);
 
         } else if ($this->session->level == '2') {
@@ -580,7 +593,7 @@ class Crud_finance_project extends CI_Controller {
             $data['project'] = $this->project_model->get_project_by_session($project_id_session);
             $data['kategori'] = $this->Crud_m->view_ordering('operational_kategori','nomer_kategori','asc');
             $data['transaction'] = $this->finance_project_model->get_transaction_by_ids($project_id_session, $id_session);
-            $data['crews'] = $this->finance_project_model->view_join_where('crew_projects', $project_id_session, 'crews', 'crew_id', 'id_session');
+            $data['crews'] = $this->_crew_belum_ada($this->finance_project_model->view_join_where('crew_projects', $project_id_session, 'crews', 'crew_id', 'id_session'), $project_id_session, $data['transaction']->detail ?? null);
             $this->load->view('projectacc/edit_crew', $data);
 
         } else if ($this->session->level == '3') {
@@ -588,7 +601,7 @@ class Crud_finance_project extends CI_Controller {
             $data['project'] = $this->project_model->get_project_by_session($project_id_session);
             $data['kategori'] = $this->Crud_m->view_ordering('operational_kategori','nomer_kategori','asc');
             $data['transaction'] = $this->finance_project_model->get_transaction_by_ids($project_id_session, $id_session);
-            $data['crews'] = $this->finance_project_model->view_join_where('crew_projects', $project_id_session, 'crews', 'crew_id', 'id_session');
+            $data['crews'] = $this->_crew_belum_ada($this->finance_project_model->view_join_where('crew_projects', $project_id_session, 'crews', 'crew_id', 'id_session'), $project_id_session, $data['transaction']->detail ?? null);
             $this->load->view('projectacc/edit_crew', $data);
 
         } else if ($this->session->level == '4') {
