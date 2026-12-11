@@ -1032,6 +1032,16 @@ ada 2 penyebab terpisah yang ketemu berurutan:
 
 ---
 
+## 2026-12-11 — Finance Project: unggah gambar bukti transaksi
+
+- Form tambah & edit transaksi Finance Project punya kolom **Bukti / Gambar Transaksi** (boleh banyak file, JPG/PNG/WEBP, maks. 5 MB/file dan 10 gambar/transaksi; browser memperkecil foto ke maks. 1600px sebelum kirim). Edit: gambar lama tampil dengan centang Hapus; gambar baru ditambahkan. Thumbnail tampil di tab Aktual (klik = buka ukuran penuh). Hapus transaksi (kelompok) ikut menghapus gambarnya.
+- Penyimpanan: `assets/uploads/bukti_finance/` (nama acak, dicek dengan `getimagesize`, `.htaccess` melarang eksekusi skrip), tabel `project_acc_bukti` (kunci transaksi = `kelompok_id`, atau `id_session` untuk transaksi lama). Hanya level 1/2/3 yang bisa unggah/hapus.
+- Kode: `Crud_finance_project` (`_simpan_bukti`, `_hapus_file_bukti`, `store`, `update`, `delete_kelompok`), `Finance_project_model::bukti_*`, views `projectacc/_bukti_form.php`, `create|edit|lihat.php`.
+- **Migrasi di production**: `db/2026-12-11_project_acc_bukti.sql`. Folder `assets/uploads/` di server harus bisa ditulis.
+- Belum tercakup: transaksi Crew (create2/edit2) dan Utang (create3/edit3), serta hapus permanen satuan dari Recycle Bin (file gambar tidak ikut terhapus).
+
+---
+
 ## Catatan Insiden (untuk konteks, bukan tindak lanjut)
 
 - Sempat salah restore password test di DB lokal (`db_erpmaid`) beberapa

@@ -145,6 +145,84 @@ class Crud_finance_project extends CI_Controller {
         }
     }
 
+    // ===== Bukti / gambar transaksi =====
+    private function _bukti_dir() {
+        return FCPATH . 'assets/uploads/bukti_finance/';
+    }
+
+    private function _bukti_boleh() {
+        return in_array($this->session->level, ['1', '2', '3'], true) && $this->finance_project_model->bukti_aktif();
+    }
+
+    private function _hapus_file_bukti($files) {
+        foreach ((array) $files as $nama) {
+            if (preg_match('/^[A-Za-z0-9_]+\.(jpg|png|webp)$/', $nama)) {
+                @unlink($this->_bukti_dir() . $nama);
+            }
+        }
+    }
+
+    // Simpan gambar dari input bukti[] ke transaksi ber-kunci $acc_key. Kembalikan daftar pesan masalah (kosong = semua beres).
+    private function _simpan_bukti($project_id_session, $acc_key) {
+        $masalah = [];
+        if (!$this->_bukti_boleh() || empty($_FILES['bukti']) || !is_array($_FILES['bukti']['name'])) {
+            return $masalah;
+        }
+        $maks_file = 5 * 1024 * 1024;
+        $maks_total = 10;
+        $sudah = count($this->finance_project_model->bukti_by_key($project_id_session, $acc_key));
+        $dir = $this->_bukti_dir();
+        if (!is_dir($dir) && !@mkdir($dir, 0755, true)) {
+            return ['Folder penyimpanan gambar tidak bisa dibuat.'];
+        }
+        if (!file_exists($dir . '.htaccess')) {
+            // Folder khusus gambar: skrip tidak boleh dijalankan dan isi folder tidak ditampilkan
+            @file_put_contents($dir . '.htaccess', "Options -Indexes\n<FilesMatch \"\\.(php|phtml|php[0-9]|phar|pl|py|cgi|sh)\$\">\n  Require all denied\n</FilesMatch>\n");
+            @file_put_contents($dir . 'index.html', '');
+        }
+        $tipe_ext = [IMAGETYPE_JPEG => 'jpg', IMAGETYPE_PNG => 'png', IMAGETYPE_WEBP => 'webp'];
+
+        foreach ($_FILES['bukti']['name'] as $i => $nama_asli) {
+            $err = $_FILES['bukti']['error'][$i];
+            if ($err === UPLOAD_ERR_NO_FILE) { continue; }
+            $nama_asli = mb_substr(basename((string) $nama_asli), 0, 200);
+            if ($err !== UPLOAD_ERR_OK) {
+                $masalah[] = $nama_asli . ': gagal diunggah' . (($err === UPLOAD_ERR_INI_SIZE || $err === UPLOAD_ERR_FORM_SIZE) ? ' (ukuran melebihi batas server)' : '') . '.';
+                continue;
+            }
+            if ($sudah >= $maks_total) {
+                $masalah[] = $nama_asli . ': dilewati, satu transaksi maksimal ' . $maks_total . ' gambar.';
+                continue;
+            }
+            $tmp = $_FILES['bukti']['tmp_name'][$i];
+            $ukuran = (int) $_FILES['bukti']['size'][$i];
+            if (!is_uploaded_file($tmp) || $ukuran <= 0 || $ukuran > $maks_file) {
+                $masalah[] = $nama_asli . ': ukuran harus di bawah 5 MB.';
+                continue;
+            }
+            $info = @getimagesize($tmp);
+            if (!$info || !isset($tipe_ext[$info[2]])) {
+                $masalah[] = $nama_asli . ': bukan gambar JPG/PNG/WEBP.';
+                continue;
+            }
+            $nama_file = 'bukti_' . bin2hex(random_bytes(12)) . '.' . $tipe_ext[$info[2]];
+            if (!move_uploaded_file($tmp, $dir . $nama_file)) {
+                $masalah[] = $nama_asli . ': gagal menyimpan file.';
+                continue;
+            }
+            $this->finance_project_model->bukti_tambah([
+                'project_id_session' => $project_id_session,
+                'acc_key' => $acc_key,
+                'file_name' => $nama_file,
+                'nama_asli' => $nama_asli,
+                'ukuran' => $ukuran,
+                'created_by' => (string) $this->session->id_session,
+                'created_at' => date('Y-m-d H:i:s'),
+            ]);
+            $sudah++;
+        }
+        return $masalah;
+    }
     // Baca input item_* dari form, kembalikan baris yang lengkap saja
     private function _item_rows($detail_umum) {
         $item_kategori = (array) $this->input->post('item_kategori');
@@ -256,7 +334,8 @@ class Crud_finance_project extends CI_Controller {
 
 
 
-        $this->session->set_flashdata('Success', 'Finance Project berhasil diupdate');
+        $masalah_bukti = $this->_simpan_bukti($project_id_session, $punya_kelompok ? $kelompok_id : $id_pertama);
+        $this->session->set_flashdata('Success', 'Finance Project berhasil diupdate' . ($masalah_bukti ? '. Catatan gambar: ' . implode(' ', $masalah_bukti) : ''));
         redirect('finance-project/lihat/' . $project_id_session . '#aktual');
     }
 
@@ -623,7 +702,18 @@ class Crud_finance_project extends CI_Controller {
         $this->project_model->insert_log_activity($data_log);
 
 
-        $this->session->set_flashdata('Success', 'Finance Project berhasil diupdate');
+        // Gambar: hapus yang dicentang, lalu simpan unggahan baru (kunci = kelompok transaksi, atau id transaksi lama tanpa kelompok)
+        $masalah_bukti = [];
+        if ($this->_bukti_boleh()) {
+            $acc_key = $kelompok_id !== null ? $kelompok_id : $id_session;
+            $hapus = array_values(array_filter(array_map('intval', (array) $this->input->post('hapus_bukti'))));
+            if ($hapus) {
+                $this->_hapus_file_bukti($this->finance_project_model->bukti_hapus($project_id_session, $acc_key, $hapus));
+            }
+            $masalah_bukti = $this->_simpan_bukti($project_id_session, $acc_key);
+        }
+
+        $this->session->set_flashdata('Success', 'Finance Project berhasil diupdate' . ($masalah_bukti ? '. Catatan gambar: ' . implode(' ', $masalah_bukti) : ''));
         redirect('finance-project/lihat/' . $project_id_session . '#aktual');
     }
 
@@ -998,6 +1088,9 @@ class Crud_finance_project extends CI_Controller {
         foreach ($rows as $r) {
             $this->finance_project_model->delete_permanent($project_id_session, $r->id_session);
             $this->finance_project_model->delete_accounting($r->id_session);
+        }
+        if ($this->finance_project_model->bukti_aktif()) {
+            $this->_hapus_file_bukti($this->finance_project_model->bukti_hapus($project_id_session, $kelompok_id));
         }
 
         $this->session->set_flashdata('success', 'Transaksi beserta ' . count($rows) . ' itemnya berhasil dihapus.');

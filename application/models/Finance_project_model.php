@@ -169,4 +169,48 @@ class Finance_project_model extends CI_Model {
     }
 
 
+
+    // ===== Bukti / gambar transaksi (tabel project_acc_bukti; tanpa migrasi fitur ini diam-diam nonaktif) =====
+    public function bukti_aktif() {
+        return $this->db->table_exists('project_acc_bukti');
+    }
+
+    // Semua bukti satu project, dikelompokkan menurut acc_key (kelompok_id atau id_session transaksi)
+    public function bukti_by_project($project_id_session) {
+        $peta = [];
+        if (!$this->bukti_aktif()) {
+            return $peta;
+        }
+        $rows = $this->db->order_by('id', 'ASC')->get_where('project_acc_bukti', ['project_id_session' => $project_id_session])->result();
+        foreach ($rows as $r) {
+            $peta[$r->acc_key][] = $r;
+        }
+        return $peta;
+    }
+
+    public function bukti_by_key($project_id_session, $acc_key) {
+        if (!$this->bukti_aktif() || $acc_key === '') {
+            return [];
+        }
+        return $this->db->order_by('id', 'ASC')->get_where('project_acc_bukti', ['project_id_session' => $project_id_session, 'acc_key' => $acc_key])->result();
+    }
+
+    public function bukti_tambah($data) {
+        return $this->db->insert('project_acc_bukti', $data);
+    }
+
+    // Hapus baris bukti (dibatasi project + acc_key); kembalikan nama file yang harus dihapus dari disk
+    public function bukti_hapus($project_id_session, $acc_key, $ids = null) {
+        $this->db->where(['project_id_session' => $project_id_session, 'acc_key' => $acc_key]);
+        if ($ids !== null) {
+            if (empty($ids)) { return []; }
+            $this->db->where_in('id', $ids);
+        }
+        $rows = $this->db->get('project_acc_bukti')->result();
+        if (empty($rows)) {
+            return [];
+        }
+        $this->db->where_in('id', array_map(function ($r) { return (int) $r->id; }, $rows))->delete('project_acc_bukti');
+        return array_map(function ($r) { return $r->file_name; }, $rows);
+    }
 }

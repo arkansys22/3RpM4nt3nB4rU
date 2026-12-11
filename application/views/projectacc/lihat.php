@@ -342,6 +342,19 @@
                       </thead>
                       <tbody>
                         <?php
+                        // Gambar bukti per transaksi (kunci = kelompok_id, atau id_session untuk transaksi lama)
+                        $bukti_map = $this->finance_project_model->bukti_by_project($project->id_session);
+                        $tampil_bukti = function ($key) use ($bukti_map) {
+                            if (empty($bukti_map[$key])) { return ''; }
+                            $h = '<div class="mt-2 flex flex-wrap gap-1 font-normal">';
+                            foreach ($bukti_map[$key] as $b) {
+                                $u = html_escape(base_url('assets/uploads/bukti_finance/' . $b->file_name));
+                                $h .= '<a href="' . $u . '" target="_blank" rel="noopener" title="Lihat bukti"><img src="' . $u . '" alt="Bukti" loading="lazy" class="h-10 w-10 rounded border object-cover"></a>';
+                            }
+                            return $h . '</div>';
+                        };
+                        ?>
+                        <?php
                         // Satu simpan form = satu judul dengan beberapa item (kolom kelompok_id sama). Baris tanpa kelompok_id tampil sendiri-sendiri.
                         $no = 1; $grup = [];
                         foreach ($financeacc as $row) {
@@ -374,6 +387,7 @@
                               <button type="submit" x-show="ubah" x-cloak class="rounded bg-green-500 px-2 py-1 text-xs font-normal text-white hover:bg-green-600">Simpan</button>
                               <button type="button" x-show="ubah" x-cloak @click="ubah = false" class="rounded bg-gray-400 px-2 py-1 text-xs font-normal text-white hover:bg-gray-500">Batal</button>
                             </form>
+                            <?= $tampil_bukti($kelompok_id) ?>
                           </td>
                           <td class="px-4 py-4"></td>
                           <td class="px-4 py-4 text-right font-semibold">Rp <?= number_format($total_grup, 0, ',', '.') ?></td>
@@ -423,6 +437,7 @@
                                <i class="fa fa-pen text-sm"></i>
                                <?= $p->nama_transaksi ?>
                             </a>
+                            <?= $tampil_bukti(!empty($p->kelompok_id) ? $p->kelompok_id : $p->id_session) ?>
                           </td>
 
                           <?php else: ?>
@@ -434,6 +449,7 @@
                                <i class="fa fa-pen text-sm"></i>
                                <?= $p->nama_transaksi ?>
                             </a>
+                            <?= $tampil_bukti(!empty($p->kelompok_id) ? $p->kelompok_id : $p->id_session) ?>
                           </td>
                           <?php endif; ?>
 
