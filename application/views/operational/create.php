@@ -38,7 +38,7 @@
               <?php if ($this->session->flashdata('Error')): ?>
                 <div class="mb-4 p-3 rounded-md bg-red-100 text-red-700 text-sm"><?= html_escape($this->session->flashdata('Error')) ?></div>
               <?php endif; ?>
-              <form action="<?= site_url('finance-operational/store') ?>" method="post" class="bg-white p-6 shadow-md rounded">
+              <form action="<?= site_url('finance-operational/store') ?>" method="post" enctype="multipart/form-data" class="bg-white p-6 shadow-md rounded">
               <input type="hidden" name="<?= $this->security->get_csrf_token_name() ?>" value="<?= $this->security->get_csrf_hash() ?>">
 
                 <label class="block mb-2">Tanggal Transaksi</label>
@@ -129,6 +129,8 @@
                     <option value="<?= html_escape($p['operational_acc_periode_id']) ?>"<?= isset($pc) && (string) $pc->periode === (string) $p['operational_acc_periode_id'] ? ' selected' : '' ?>><?= html_escape($p['operational_acc_periode_nama']) ?></option>
                     <?php endforeach; ?>
                 </select>
+
+                <?php $this->load->view('projectacc/_bukti_form'); ?>
 
                 <div class="flex flex-col sm:flex-row justify-end">
                 <button type="submit" class="bg-green-500 text-white px-4 py-2 rounded w-full hover:bg-green-600 sm:w-24 mb-2 sm:mb-0 text-center">Simpan</button>

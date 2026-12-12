@@ -108,6 +108,17 @@
                   $k = !empty($o->kelompok_id) ? $o->kelompok_id : 's_' . $o->id_session;
                   $grup[$k][] = $o;
               }
+              // Gambar bukti per transaksi (kunci = kelompok_id, atau id_session untuk transaksi tunggal)
+              $bukti_map = $this->bukti_finance->peta(Bukti_finance::OWNER_OPERASIONAL);
+              $tampil_bukti = function ($key) use ($bukti_map) {
+                  if (empty($bukti_map[$key])) { return ''; }
+                  $h = '<div class="mt-2 flex flex-wrap gap-1 font-normal">';
+                  foreach ($bukti_map[$key] as $b) {
+                      $u = html_escape(base_url('assets/uploads/bukti_finance/' . $b->file_name));
+                      $h .= '<a href="' . $u . '" target="_blank" rel="noopener" title="Lihat bukti"><img src="' . $u . '" alt="Bukti" loading="lazy" class="h-10 w-10 rounded border object-cover"></a>';
+                  }
+                  return $h . '</div>';
+              };
               ?>
               <div class="mt-4 mb-3">
                 <input type="text" id="cariOperational" placeholder="Cari transaksi, item, atau kategori..." class="w-full md:w-1/3 rounded-md border border-stroke px-3 py-2 text-sm dark:border-strokedark dark:bg-boxdark">
@@ -154,6 +165,7 @@
                             <button type="submit" x-show="ubah" x-cloak class="rounded bg-green-500 px-2 py-1 text-xs font-normal text-white hover:bg-green-600">Simpan</button>
                             <button type="button" x-show="ubah" x-cloak @click="ubah = false" class="rounded bg-gray-400 px-2 py-1 text-xs font-normal text-white hover:bg-gray-500">Batal</button>
                           </form>
+                          <?= $tampil_bukti($kelompok_id) ?>
                         </td>
                         <td class="px-4 py-4"></td>
                         <td class="px-4 py-4 text-right font-semibold">Rp <?= number_format($total_grup, 0, ',', '.') ?></td>
@@ -186,6 +198,7 @@
                             <i class="fa fa-pen text-sm"></i>
                             <?= html_escape($p->nama_transaksi) ?><?= $item_txt !== '' ? ' - ' . html_escape($item_txt) : '' ?>
                           </a>
+                          <?= $tampil_bukti(!empty($p->kelompok_id) ? $p->kelompok_id : $p->id_session) ?>
                         </td>
                         <td class="px-4 py-4"><?= html_escape($nama_kat[$p->kategori] ?? 'Belum di input') ?></td>
                         <td class="px-4 py-4 text-right">Rp <?= number_format($p->nominal_transaksi, 0, ',', '.') ?></td>

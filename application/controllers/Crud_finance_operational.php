@@ -8,6 +8,11 @@ class crud_finance_operational extends CI_Controller {
         $this->load->model('Operational_model');
         $this->load->model('Users2_model');
         $this->load->helper('url');
+        $this->load->library('bukti_finance');
+    }
+
+    private function _bukti_boleh() {
+        return in_array($this->session->level, ['1', '2', '3', '4'], true) && $this->bukti_finance->aktif();
     }
 
     public function index() {
@@ -112,6 +117,9 @@ class crud_finance_operational extends CI_Controller {
         foreach ($rows as $r) {
             $this->Operational_model->delete_permanent($r->id_session);
             $this->Operational_model->delete_accounting($r->id_session);
+        }
+        if (!empty($rows)) {
+            $this->bukti_finance->hapus(Bukti_finance::OWNER_OPERASIONAL, $kelompok_id);
         }
 
         $this->session->set_flashdata('Success', empty($rows) ? 'Transaksi tidak ditemukan.' : 'Transaksi beserta ' . count($rows) . ' itemnya berhasil dihapus.');
@@ -278,7 +286,8 @@ class crud_finance_operational extends CI_Controller {
             $this->Operational_model->insert_accounting($id_item, $data_accounting);
         }
 
-        $this->session->set_flashdata('Success', 'Berhasil dibuat');
+        $masalah_bukti = $this->_bukti_boleh() ? $this->bukti_finance->simpan(Bukti_finance::OWNER_OPERASIONAL, $punya_kelompok ? $kelompok_id : $id_session2) : [];
+        $this->session->set_flashdata('Success', 'Berhasil dibuat' . ($masalah_bukti ? '. Catatan gambar: ' . implode(' ', $masalah_bukti) : ''));
         redirect('finance-operational');
     }
 
@@ -531,7 +540,22 @@ class crud_finance_operational extends CI_Controller {
             'log_activity_ip' => $ip . "<br>(" . $location . ")",
         ]);
 
-        $this->session->set_flashdata('Success', 'Operational berhasil diupdate');
+        // Gambar bukti: kunci = kelompok transaksi, atau id item untuk transaksi tunggal
+        $masalah_bukti = [];
+        if ($this->_bukti_boleh()) {
+            $owner = Bukti_finance::OWNER_OPERASIONAL;
+            $acc_key = $kelompok_id !== null ? $kelompok_id : $id_session;
+            if ($kelompok_id !== null && empty($lama->kelompok_id)) {
+                $this->bukti_finance->pindah($owner, $id_session, $kelompok_id);
+            }
+            $hapus = array_values(array_filter(array_map('intval', (array) $this->input->post('hapus_bukti'))));
+            if ($hapus) {
+                $this->bukti_finance->hapus($owner, $acc_key, $hapus);
+            }
+            $masalah_bukti = $this->bukti_finance->simpan($owner, $acc_key);
+        }
+
+        $this->session->set_flashdata('Success', 'Operational berhasil diupdate' . ($masalah_bukti ? '. Catatan gambar: ' . implode(' ', $masalah_bukti) : ''));
         redirect('finance-operational');
     }
 
@@ -657,7 +681,15 @@ class crud_finance_operational extends CI_Controller {
             }
 
 
+            $baris_hapus = $this->Operational_model->get_operational_by_session($id_session);
             $this->Operational_model->delete_permanent($id_session);
+            if ($baris_hapus) {
+                if (empty($baris_hapus->kelompok_id)) {
+                    $this->bukti_finance->hapus(Bukti_finance::OWNER_OPERASIONAL, $id_session);
+                } elseif ($this->db->where('kelompok_id', $baris_hapus->kelompok_id)->count_all_results('operational_acc') === 0) {
+                    $this->bukti_finance->hapus(Bukti_finance::OWNER_OPERASIONAL, $baris_hapus->kelompok_id);
+                }
+            }
 
             $ip = $this->input->ip_address();
             $location = get_location_from_ip($ip);

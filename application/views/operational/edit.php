@@ -50,7 +50,7 @@ $terkunci = !empty($pc->kelompok_id);
               <?php if ($this->session->flashdata('Error')): ?>
                 <div class="mb-4 p-3 rounded-md bg-red-100 text-red-700 text-sm"><?= html_escape($this->session->flashdata('Error')) ?></div>
               <?php endif; ?>
-              <form action="<?= site_url('finance-operational/update/' . $pc->id_session) ?>" method="post" class="bg-white p-6 shadow-md rounded">
+              <form action="<?= site_url('finance-operational/update/' . $pc->id_session) ?>" method="post" enctype="multipart/form-data" class="bg-white p-6 shadow-md rounded">
               <input type="hidden" name="<?= $this->security->get_csrf_token_name() ?>" value="<?= $this->security->get_csrf_hash() ?>">
 
                 <label class="block mb-2">Tanggal Transaksi</label>
@@ -151,6 +151,8 @@ $terkunci = !empty($pc->kelompok_id);
                     <option value="<?= html_escape($p['operational_acc_periode_id']) ?>"<?= isset($pc) && (string) $pc->periode === (string) $p['operational_acc_periode_id'] ? ' selected' : '' ?>><?= html_escape($p['operational_acc_periode_nama']) ?></option>
                     <?php endforeach; ?>
                 </select>
+
+                <?php $bukti_lama = $this->bukti_finance->daftar(Bukti_finance::OWNER_OPERASIONAL, !empty($pc->kelompok_id) ? $pc->kelompok_id : $pc->id_session); $this->load->view('projectacc/_bukti_form', ['bukti_lama' => $bukti_lama]); ?>
 
                 <div class="flex flex-col sm:flex-row justify-end">
                 <button type="submit" class="bg-blue-500 text-white px-4 py-2 rounded w-full hover:bg-blue-600 sm:w-24 mb-2 sm:mb-0 text-center">Update</button>
