@@ -502,7 +502,8 @@ class Crud_finance_project extends CI_Controller {
 
         $this->project_model->insert_accounting($id_session,$data_accounting);
 
-        $this->session->set_flashdata('Success', 'Finance Project berhasil diupdate');
+        $masalah_bukti = $this->_simpan_bukti($project_id_session, $id_session);
+        $this->session->set_flashdata('Success', 'Finance Project berhasil diupdate' . ($masalah_bukti ? '. Catatan gambar: ' . implode(' ', $masalah_bukti) : ''));
         redirect('finance-project/lihat/' . $project_id_session);
     }
 
@@ -871,7 +872,19 @@ class Crud_finance_project extends CI_Controller {
 
         $this->project_model->insert_accounting($id_session, $data_accounting);
 
-        $this->session->set_flashdata('Success', 'Finance Project berhasil diupdate');
+        // Gambar: kunci = kelompok transaksi bila ada, jika tidak id transaksi
+        $masalah_bukti = [];
+        if ($this->_bukti_boleh()) {
+            $trx = $this->db->select('kelompok_id')->get_where('project_acc', ['id_session' => $id_session])->row();
+            $acc_key = (!empty($trx->kelompok_id)) ? $trx->kelompok_id : $id_session;
+            $hapus = array_values(array_filter(array_map('intval', (array) $this->input->post('hapus_bukti'))));
+            if ($hapus) {
+                $this->_hapus_file_bukti($this->finance_project_model->bukti_hapus($project_id_session, $acc_key, $hapus));
+            }
+            $masalah_bukti = $this->_simpan_bukti($project_id_session, $acc_key);
+        }
+
+        $this->session->set_flashdata('Success', 'Finance Project berhasil diupdate' . ($masalah_bukti ? '. Catatan gambar: ' . implode(' ', $masalah_bukti) : ''));
         redirect('finance-project/lihat/' . $project_id_session);
     }
 
