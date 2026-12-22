@@ -32,6 +32,13 @@ class crud_finance_operational extends CI_Controller {
     }
 
 
+    // Alamat daftar pada bulan transaksi, supaya data yang baru disimpan langsung terlihat
+    private function _url_bulan($tanggal) {
+        return preg_match('/^(\d{4}-(0[1-9]|1[0-2]))-\d{2}$/', (string) $tanggal, $m)
+            ? 'finance-operational?periode=' . $m[1]
+            : 'finance-operational';
+    }
+
     // Baca input item_* dari form (tambah & edit), kembalikan baris yang lengkap saja.
     private function _item_rows_op($detail_umum) {
         $item_kategori = (array) $this->input->post('item_kategori');
@@ -103,7 +110,7 @@ class crud_finance_operational extends CI_Controller {
             $this->db->where_in('accounting_id_session', $ids)->update('accounting', $acc);
             $this->session->set_flashdata('Success', 'Nama dan tanggal transaksi berhasil diubah.');
         }
-        redirect($kembali);
+        redirect($this->_url_bulan($tanggal));
     }
 
     // Hapus satu transaksi beserta semua itemnya.
@@ -288,7 +295,7 @@ class crud_finance_operational extends CI_Controller {
 
         $masalah_bukti = $this->_bukti_boleh() ? $this->bukti_finance->simpan(Bukti_finance::OWNER_OPERASIONAL, $punya_kelompok ? $kelompok_id : $id_session2) : [];
         $this->session->set_flashdata('Success', 'Berhasil dibuat' . ($masalah_bukti ? '. Catatan gambar: ' . implode(' ', $masalah_bukti) : ''));
-        redirect('finance-operational');
+        redirect($this->_url_bulan($tanggal));
     }
 
     public function lihat($id_session) {
@@ -556,7 +563,7 @@ class crud_finance_operational extends CI_Controller {
         }
 
         $this->session->set_flashdata('Success', 'Operational berhasil diupdate' . ($masalah_bukti ? '. Catatan gambar: ' . implode(' ', $masalah_bukti) : ''));
-        redirect('finance-operational');
+        redirect($this->_url_bulan($tanggal));
     }
 
     public function delete($id_session) {
