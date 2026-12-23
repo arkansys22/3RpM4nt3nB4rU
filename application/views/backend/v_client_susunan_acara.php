@@ -116,6 +116,8 @@
 
               <?php $total = count($kegiatan_list); ?>
 
+              <div id="daftarKegiatan">
+
               <?php if (empty($kegiatan_list)): ?>
               <p class="text-sm text-body dark:text-bodydark border border-dashed border-stroke dark:border-strokedark rounded-md p-4">
                 <?php if (empty($kategori_acara)): ?>
@@ -207,6 +209,7 @@
               </div>
 
               <?php endif; ?>
+              </div>
 
             </div>
           </div>
@@ -217,5 +220,37 @@
     <!-- ===== Content Area End ===== -->
   </div>
   <script src="<?php echo base_url()?>assets/backend/bundle.js"></script>
+  <script>
+  // Tombol Naik/Turun tanpa reload: jalankan lewat fetch, lalu ganti daftar kegiatan saja
+  // (jam tiap kegiatan dihitung ulang server, jadi daftarnya diambil utuh dari respons).
+  (function () {
+    var sibuk = false;
+    document.addEventListener('click', function (e) {
+      var link = e.target.closest('#daftarKegiatan a[href*="/susunan-acara/move-"]');
+      if (!link || e.ctrlKey || e.metaKey || e.shiftKey) { return; }
+      e.preventDefault();
+      if (sibuk) { return; }
+      sibuk = true;
+      var daftar = document.getElementById('daftarKegiatan');
+      daftar.style.opacity = '0.6';
+      fetch(link.href, { credentials: 'same-origin' })
+        .then(function (res) {
+          if (!res.ok) { throw new Error(res.status); }
+          return res.text();
+        })
+        .then(function (html) {
+          var baru = new DOMParser().parseFromString(html, 'text/html').getElementById('daftarKegiatan');
+          if (!baru) { throw new Error('daftar tidak ditemukan'); }
+          daftar.innerHTML = baru.innerHTML;
+          daftar.style.opacity = '';
+          sibuk = false;
+        })
+        .catch(function () {
+          // Muat ulang halaman (bukan mengulang link) supaya urutan tidak bergeser dua kali
+          location.reload();
+        });
+    });
+  })();
+  </script>
 </body>
 </html>
