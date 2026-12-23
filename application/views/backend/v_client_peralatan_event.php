@@ -88,7 +88,7 @@
                 <?php if (empty($items)): ?>
                   <p class="text-sm text-body dark:text-bodydark mb-3">Belum ada item di kategori ini.</p>
                 <?php else: ?>
-                <div class="space-y-2 mb-3">
+                <div class="js-urutan space-y-2 mb-3">
                   <?php foreach ($items as $i => $item): ?>
                   <div x-data="{ editing: false }" class="rounded-md border border-stroke dark:border-strokedark p-3">
                     <div x-show="!editing" class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
@@ -153,5 +153,6 @@
     <!-- ===== Content Area End ===== -->
   </div>
   <script src="<?php echo base_url()?>assets/backend/bundle.js"></script>
+  <?php $this->load->view('backend/_urutan_tanpa_reload'); ?>
 </body>
 </html>

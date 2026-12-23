@@ -67,7 +67,7 @@
               <?php if (empty($kategori_list)): ?>
                 <p class="text-sm text-body dark:text-bodydark">Belum ada kategori.</p>
               <?php else: ?>
-              <div class="space-y-3">
+              <div class="js-urutan space-y-3">
                 <?php $total = count($kategori_list); foreach ($kategori_list as $i => $kat): ?>
                 <div x-data="{ editing: false }" class="rounded-md border border-stroke dark:border-strokedark p-4">
                   <div x-show="!editing" class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
@@ -104,5 +104,6 @@
     <!-- ===== Content Area End ===== -->
   </div>
   <script src="<?php echo base_url()?>assets/backend/bundle.js"></script>
+  <?php $this->load->view('backend/_urutan_tanpa_reload'); ?>
 </body>
 </html>
