@@ -44,6 +44,28 @@ class Crud_komisi extends CI_Controller
         ]);
     }
 
+    // Unduh PDF rincian komisi satu project pada periode tsb
+    public function pdf($periode = null, $project_id_session = null)
+    {
+        $this->cek_akses();
+        if (!preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', (string) $periode)) {
+            show_404();
+        }
+        foreach ($this->Komisi_model->rekap($periode)['sales'] as $s) {
+            foreach ($s['proyek'] as $pr) {
+                if ($pr['project']->id_session !== $project_id_session) {
+                    continue;
+                }
+                $html = $this->load->view('backend/komisi/v_komisi_pdf', ['periode' => $periode, 'nama_sales' => $s['nama'], 'pr' => $pr], true);
+                $nama_file = trim(preg_replace('/[^A-Za-z0-9]+/', '-', 'Komisi ' . $pr['project']->project_name . ' ' . $periode), '-');
+                $this->load->library('pdf');
+                $this->pdf->createPDF_P($html, $nama_file);
+                return;
+            }
+        }
+        show_404();
+    }
+
     // ================================================================= setting
 
     public function setting()

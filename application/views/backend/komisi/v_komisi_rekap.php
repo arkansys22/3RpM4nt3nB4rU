@@ -63,7 +63,8 @@ $this->load->view('backend/komisi/layout_atas', ['judul' => 'Rekap Komisi - ' . 
                   <div class="mt-3 ml-2">
                     <p class="font-semibold text-sm whitespace-normal"><?= lk_h($p->project_name) ?>
                       <span class="font-normal text-xs text-gray-500">&middot; <?= lk_h($p->client_name) ?> &middot; acara <?= lk_tgl($p->event_date) ?> &middot; nilai project <?= $rp($p->value) ?></span>
-                      &rarr; komisi <span class="text-green-600"><?= $rp($pr['komisi']) ?></span></p>
+                      &rarr; komisi <span class="text-green-600"><?= $rp($pr['komisi']) ?></span>
+                      <a href="<?= site_url('sales-komisi/pdf/' . $periode . '/' . $p->id_session) ?>" class="ml-2 inline-block rounded bg-red-600 px-2 py-0.5 text-xs font-semibold text-white hover:bg-red-700">Download PDF</a></p>
                     <?php if (empty($pr['baris'])): ?>
                       <p class="text-xs text-amber-700 ml-2">Tidak ada rincian produk pada penawaran project ini.</p>
                     <?php else: ?>

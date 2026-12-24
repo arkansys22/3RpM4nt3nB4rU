@@ -35,6 +35,7 @@ $route['user/permanent_delete/(:any)'] = 'crud_user/permanent_delete/$1'; // Hap
 // Komisi Sales (Sales & Marketing): rute literal dulu, periode di segmen ke-3
 $route['sales-komisi'] = 'crud_komisi/rekap';
 $route['sales-komisi/periode/(:any)'] = 'crud_komisi/rekap/$1';
+$route['sales-komisi/pdf/(:any)/(:any)'] = 'crud_komisi/pdf/$1/$2';   // PDF rincian komisi satu project
 $route['sales-komisi/setting'] = 'crud_komisi/setting';
 $route['sales-komisi/jenis_simpan'] = 'crud_komisi/jenis_simpan';           // POST
 $route['sales-komisi/jenis_hapus/(:any)'] = 'crud_komisi/jenis_hapus/$1';   // POST
