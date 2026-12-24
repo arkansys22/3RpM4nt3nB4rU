@@ -81,6 +81,14 @@ $this->load->view('backend/komisi/layout_atas', ['judul' => 'Rekap Komisi - ' . 
                             </tr>
                           <?php endforeach; ?>
                         </tbody>
+                        <tfoot class="border-t-2 border-gray-300 dark:border-neutral-500 bg-gray-100 dark:bg-neutral-700 font-bold">
+                          <tr>
+                            <td class="px-2 py-1" colspan="3">Total</td>
+                            <td class="px-2 py-1 text-right"><?= $rp(array_sum(array_column($pr['baris'], 'dasar'))) ?></td>
+                            <td class="px-2 py-1"></td>
+                            <td class="px-2 py-1 text-right text-green-600"><?= $rp($pr['komisi']) ?></td>
+                          </tr>
+                        </tfoot>
                       </table>
                     <?php endif; ?>
                   </div>
