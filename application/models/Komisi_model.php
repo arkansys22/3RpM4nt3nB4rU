@@ -205,12 +205,18 @@ class Komisi_model extends CI_Model
                 }
             }
             $potongan_global = ($mode === 'custom' && $pcx) ? (int) str_replace('.', '', (string) $pcx->promo_value) : 0;
+            $kotor_jalan = 0;
+            $potong_jalan = 0;
             foreach ($aktif as $b) {
                 $kotor = (int) $b->penawaran_klien_hargapromo * (int) $b->penawaran_klien_qty;
                 if ($mode === 'default') {
                     $potong = (int) $b->penawaran_klien_diskon;
                 } elseif ($potongan_global > 0 && $kotor_total > 0) {
-                    $potong = (int) round($potongan_global * $kotor / $kotor_total);   // potongan global dibagi sebanding nilai baris
+                    // Potongan global dibagi sebanding nilai baris. Dibulatkan secara kumulatif supaya jumlah
+                    // potongan semua baris persis sama dengan potongan global (tidak selisih Rp 1).
+                    $kotor_jalan += $kotor;
+                    $potong = (int) round($potongan_global * $kotor_jalan / $kotor_total) - $potong_jalan;
+                    $potong_jalan += $potong;
                 } else {
                     $potong = 0;
                 }
