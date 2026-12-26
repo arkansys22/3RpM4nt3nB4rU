@@ -126,12 +126,12 @@
                             </thead>
                             <tbody>
                               <?php foreach ($detail_gaji as $d): ?>
-                                <tr class="border-b border-gray-100 dark:border-neutral-700">
+                                <tr class="border-b border-gray-100 dark:border-neutral-700 align-top">
                                   <td class="py-2 pr-3 text-gray-800 dark:text-gray-200">
                                     <?= $d['nama_kategori'] ?>
                                     <span class="block text-xs text-gray-400"><?= $d['satuan_gaji'] ?></span>
                                   </td>
-                                  <td class="py-2 pr-3 text-gray-500 dark:text-gray-400"><?= $d['keterangan'] ?></td>
+                                  <td class="py-2 pr-3 text-gray-500 dark:text-gray-400"><?php $this->load->view('backend/_rincian_hadir', ['d' => $d]); ?></td>
                                   <td class="py-2 text-right font-medium text-gray-800 dark:text-gray-200 whitespace-nowrap">Rp <?= number_format($d['jumlah'], 0, ',', '.') ?></td>
                                 </tr>
                               <?php endforeach; ?>

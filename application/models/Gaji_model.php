@@ -49,12 +49,14 @@ class Gaji_model extends CI_Model {
         // Akhir Pekan (mis. Tunj. Techmeet): nominal x hari Hadir di Sabtu/Minggu, rentang tanggalnya sama dengan Harian.
         if ($kategori->satuan_gaji === 'Akhir Pekan') {
             list($dari, $sampai) = $this->rentang_absensi($user_id_session, $periode);
-            $hari = (int) $this->db->where('user_id_session', $user_id_session)
-                ->where('status', 'Hadir')
-                ->where('tanggal >=', $dari)
-                ->where('tanggal <=', $sampai)
-                ->where('DAYOFWEEK(tanggal) IN (1,7)', NULL, FALSE)
-                ->count_all_results('user_absensi');
+            $rincian = [];
+            foreach ($this->baris_absensi($user_id_session, $dari, $sampai) as $b) {
+                if ($b->status === 'Hadir' && date('N', strtotime($b->tanggal)) >= 6) {
+                    $rincian[] = $this->baris_rincian($b, true, 'Tunjangan');
+                }
+            }
+            $hari = count($rincian);
+            $detail['rincian'] = $rincian;
             $detail['jumlah'] = $hari * $nominal;
             $detail['keterangan'] = $hari . ' hari Sabtu/Minggu x Rp ' . number_format($nominal, 0, ',', '.')
                 . ' (' . date('d/m/Y', strtotime($dari)) . ' - ' . date('d/m/Y', strtotime($sampai)) . ')';
@@ -63,11 +65,7 @@ class Gaji_model extends CI_Model {
 
         if ($kategori->satuan_gaji === 'Harian') {
             list($dari, $sampai) = $this->rentang_absensi($user_id_session, $periode);
-            $baris = $this->db->select('tanggal, status')
-                ->where('user_id_session', $user_id_session)
-                ->where('tanggal >=', $dari)
-                ->where('tanggal <=', $sampai)
-                ->get('user_absensi')->result();
+            $baris = $this->baris_absensi($user_id_session, $dari, $sampai);
             $jumlah = ['Hadir' => 0, 'Sakit' => 0, 'Izin' => 0];
             $akhir_pekan = 0; // hadir di Sabtu/Minggu
             // Punya kategori Akhir Pekan = Sabtu/Minggu dibayar lewat kategori itu, BUKAN tarif harian (jangan dobel)
@@ -80,9 +78,13 @@ class Gaji_model extends CI_Model {
                 if (isset($jumlah[$b->status])) {
                     $jumlah[$b->status]++;
                 }
-                if ($b->status === 'Hadir' && date('N', strtotime($b->tanggal)) >= 6) {
+                $di_akhir_pekan = $b->status === 'Hadir' && date('N', strtotime($b->tanggal)) >= 6;
+                if ($di_akhir_pekan) {
                     $akhir_pekan++;
                 }
+                $dibayar = $b->status === 'Hadir' && !($diganti && $di_akhir_pekan);
+                $detail['rincian'][] = $this->baris_rincian($b, $dibayar,
+                    $dibayar ? 'Dibayar' : ($b->status === 'Hadir' ? 'Lewat tunjangan' : 'Tidak dibayar'));
             }
 
             $hari_dibayar = $jumlah['Hadir'] - ($diganti ? $akhir_pekan : 0);
@@ -118,6 +120,30 @@ class Gaji_model extends CI_Model {
         }
 
         return $detail;
+    }
+
+    private function baris_absensi($user_id_session, $dari, $sampai)
+    {
+        return $this->db->select('tanggal, status, jam_masuk, jam_masuk_ketentuan, jam_keluar')
+            ->where('user_id_session', $user_id_session)
+            ->where('tanggal >=', $dari)
+            ->where('tanggal <=', $sampai)
+            ->order_by('tanggal', 'ASC')
+            ->get('user_absensi')->result();
+    }
+
+    // Satu tanggal di daftar rincian kehadiran (lihat views/backend/_rincian_hadir.php)
+    private function baris_rincian($b, $dibayar, $catatan)
+    {
+        return [
+            'tanggal' => $b->tanggal,
+            'status' => $b->status,
+            'jam_masuk' => $b->jam_masuk,
+            'jam_keluar' => $b->jam_keluar,
+            'terlambat' => $b->jam_masuk && $b->jam_masuk_ketentuan && $b->jam_masuk > $b->jam_masuk_ketentuan,
+            'dibayar' => $dibayar,
+            'catatan' => $catatan,
+        ];
     }
 
     // true untuk Staff Admin / Staff Sales (dan level baru yang berinduk ke situ): gaji pokoknya harian, tutup buku tgl 20.
