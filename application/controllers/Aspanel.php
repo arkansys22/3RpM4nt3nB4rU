@@ -692,9 +692,9 @@ class Aspanel extends CI_Controller {
 	    $detail_gaji = [];
 	    $total_gaji_periode = 0;
 	    foreach ($kategori_list as $k) {
-	        // Kategori Harian (mis. absensi) tidak ditampilkan lagi di laporan
-	        // Rekap Gaji Saya -- diminta dihilangkan dari sini.
-	        if ($k->satuan_gaji === 'Harian') {
+	        // Kategori Harian tidak ditampilkan di Rekap Gaji Saya, KECUALI untuk Staff Admin / Staff Sales
+	        // karena itu gaji pokok mereka.
+	        if ($k->satuan_gaji === 'Harian' && !$this->Gaji_model->pakai_tutup_buku($user_id_session)) {
 	            continue;
 	        }
 	        $detail = $this->Gaji_model->hitung_detail_gaji($user_id_session, $k, $periode);

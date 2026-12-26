@@ -47,12 +47,32 @@ class Gaji_model extends CI_Model {
         }
 
         if ($kategori->satuan_gaji === 'Harian') {
-            $hari_hadir = (int) $this->db->where('user_id_session', $user_id_session)
-                ->where('status', 'Hadir')
-                ->where("DATE_FORMAT(tanggal, '%Y-%m') =", $periode)
-                ->count_all_results('user_absensi');
-            $detail['jumlah'] = $hari_hadir * $nominal;
-            $detail['keterangan'] = $hari_hadir . ' hari hadir x Rp ' . number_format($nominal, 0, ',', '.');
+            list($dari, $sampai) = $this->rentang_absensi($user_id_session, $periode);
+            $baris = $this->db->select('tanggal, status')
+                ->where('user_id_session', $user_id_session)
+                ->where('tanggal >=', $dari)
+                ->where('tanggal <=', $sampai)
+                ->get('user_absensi')->result();
+            $jumlah = ['Hadir' => 0, 'Sakit' => 0, 'Izin' => 0];
+            $akhir_pekan = 0; // hadir di Sabtu/Minggu, tetap dibayar -- ditampilkan supaya mudah dicek
+            foreach ($baris as $b) {
+                if (isset($jumlah[$b->status])) {
+                    $jumlah[$b->status]++;
+                }
+                if ($b->status === 'Hadir' && date('N', strtotime($b->tanggal)) >= 6) {
+                    $akhir_pekan++;
+                }
+            }
+
+            $detail['jumlah'] = $jumlah['Hadir'] * $nominal;
+            $detail['keterangan'] = $jumlah['Hadir'] . ' hari hadir x Rp ' . number_format($nominal, 0, ',', '.')
+                . ' (' . date('d/m/Y', strtotime($dari)) . ' - ' . date('d/m/Y', strtotime($sampai)) . ')';
+            if ($akhir_pekan > 0) {
+                $detail['keterangan'] .= ', termasuk ' . $akhir_pekan . ' hari Sabtu/Minggu';
+            }
+            if ($jumlah['Sakit'] + $jumlah['Izin'] > 0) {
+                $detail['keterangan'] .= '. Tidak dibayar: Sakit ' . $jumlah['Sakit'] . ', Izin ' . $jumlah['Izin'];
+            }
             return $detail;
         }
 
@@ -74,6 +94,27 @@ class Gaji_model extends CI_Model {
         }
 
         return $detail;
+    }
+
+    // true untuk Staff Admin / Staff Sales (dan level baru yang berinduk ke situ): gaji pokoknya harian, tutup buku tgl 20.
+    public function pakai_tutup_buku($user_id_session)
+    {
+        $this->load->model('Hak_akses_model');
+        $u = $this->db->select('level')->get_where('user', ['id_session' => $user_id_session])->row();
+
+        return $u && in_array((string) $u->level, $this->Hak_akses_model->perluas_level(['4', '9']), true);
+    }
+
+    // Rentang tanggal absensi untuk gaji Harian di bulan $periode (YYYY-MM).
+    // Staff Admin (4) & Staff Sales (9), termasuk level baru berinduk ke situ: tutup buku tiap tanggal 20, jadi
+    // gaji bulan X = absensi 21 bulan sebelumnya s/d 20 bulan X. Level lain tetap bulan kalender.
+    public function rentang_absensi($user_id_session, $periode)
+    {
+        if ($this->pakai_tutup_buku($user_id_session)) {
+            return [date('Y-m-21', strtotime($periode . '-01 -1 month')), date('Y-m-20', strtotime($periode . '-01'))];
+        }
+
+        return [date('Y-m-01', strtotime($periode . '-01')), date('Y-m-t', strtotime($periode . '-01'))];
     }
 
     // Transaksi gaji NYATA yang sudah dicatat di Finance Operational
