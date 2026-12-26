@@ -82,7 +82,7 @@
                       <div class="mb-4">
                         <label class="mb-2 block text-sm text-gray-700 dark:text-gray-200">Satuan Salary</label>
                         <select name="satuan_gaji" required class="w-full sm:w-60 rounded-md border border-stroke dark:border-strokedark px-3 py-2 dark:bg-boxdark dark:text-white">
-                          <?php foreach (['Harian', 'Bulanan', 'Project', 'Persentase'] as $satuan): ?>
+                          <?php foreach (['Harian', 'Bulanan', 'Project', 'Persentase', 'Akhir Pekan'] as $satuan): ?>
                             <option value="<?= $satuan ?>" <?= ($sedang_edit && $kategori->satuan_gaji === $satuan) ? 'selected' : '' ?>>
                               <?= $satuan ?>
                             </option>

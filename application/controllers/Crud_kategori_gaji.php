@@ -217,7 +217,7 @@ class Crud_kategori_gaji extends CI_Controller {
 	    if ($nama_kategori === '') {
 	        return [null, null, null, 'Nama kategori wajib diisi.'];
 	    }
-	    if (!in_array($satuan_gaji, ['Harian', 'Bulanan', 'Project', 'Persentase'], true)) {
+	    if (!in_array($satuan_gaji, ['Harian', 'Bulanan', 'Project', 'Persentase', 'Akhir Pekan'], true)) {
 	        return [null, null, null, 'Satuan salary tidak valid.'];
 	    }
 	    if (!is_numeric($nominal_gaji) || (float) $nominal_gaji < 0) {

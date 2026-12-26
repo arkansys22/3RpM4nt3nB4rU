@@ -46,6 +46,21 @@ class Gaji_model extends CI_Model {
             return $detail;
         }
 
+        // Akhir Pekan (mis. Tunj. Techmeet): nominal x hari Hadir di Sabtu/Minggu, rentang tanggalnya sama dengan Harian.
+        if ($kategori->satuan_gaji === 'Akhir Pekan') {
+            list($dari, $sampai) = $this->rentang_absensi($user_id_session, $periode);
+            $hari = (int) $this->db->where('user_id_session', $user_id_session)
+                ->where('status', 'Hadir')
+                ->where('tanggal >=', $dari)
+                ->where('tanggal <=', $sampai)
+                ->where('DAYOFWEEK(tanggal) IN (1,7)', NULL, FALSE)
+                ->count_all_results('user_absensi');
+            $detail['jumlah'] = $hari * $nominal;
+            $detail['keterangan'] = $hari . ' hari Sabtu/Minggu x Rp ' . number_format($nominal, 0, ',', '.')
+                . ' (' . date('d/m/Y', strtotime($dari)) . ' - ' . date('d/m/Y', strtotime($sampai)) . ')';
+            return $detail;
+        }
+
         if ($kategori->satuan_gaji === 'Harian') {
             list($dari, $sampai) = $this->rentang_absensi($user_id_session, $periode);
             $baris = $this->db->select('tanggal, status')
@@ -54,7 +69,13 @@ class Gaji_model extends CI_Model {
                 ->where('tanggal <=', $sampai)
                 ->get('user_absensi')->result();
             $jumlah = ['Hadir' => 0, 'Sakit' => 0, 'Izin' => 0];
-            $akhir_pekan = 0; // hadir di Sabtu/Minggu, tetap dibayar -- ditampilkan supaya mudah dicek
+            $akhir_pekan = 0; // hadir di Sabtu/Minggu
+            // Punya kategori Akhir Pekan = Sabtu/Minggu dibayar lewat kategori itu, BUKAN tarif harian (jangan dobel)
+            $diganti = $this->db->from('user_kategori_gaji ukg')
+                ->join('kategori_gaji kg', 'kg.id = ukg.kategori_gaji_id')
+                ->where('ukg.user_id_session', $user_id_session)
+                ->where('kg.satuan_gaji', 'Akhir Pekan')
+                ->count_all_results() > 0;
             foreach ($baris as $b) {
                 if (isset($jumlah[$b->status])) {
                     $jumlah[$b->status]++;
@@ -64,11 +85,14 @@ class Gaji_model extends CI_Model {
                 }
             }
 
-            $detail['jumlah'] = $jumlah['Hadir'] * $nominal;
-            $detail['keterangan'] = $jumlah['Hadir'] . ' hari hadir x Rp ' . number_format($nominal, 0, ',', '.')
+            $hari_dibayar = $jumlah['Hadir'] - ($diganti ? $akhir_pekan : 0);
+            $detail['jumlah'] = $hari_dibayar * $nominal;
+            $detail['keterangan'] = $hari_dibayar . ' hari hadir x Rp ' . number_format($nominal, 0, ',', '.')
                 . ' (' . date('d/m/Y', strtotime($dari)) . ' - ' . date('d/m/Y', strtotime($sampai)) . ')';
             if ($akhir_pekan > 0) {
-                $detail['keterangan'] .= ', termasuk ' . $akhir_pekan . ' hari Sabtu/Minggu';
+                $detail['keterangan'] .= $diganti
+                    ? ', ' . $akhir_pekan . ' hari Sabtu/Minggu dibayar lewat tunjangan'
+                    : ', termasuk ' . $akhir_pekan . ' hari Sabtu/Minggu';
             }
             if ($jumlah['Sakit'] + $jumlah['Izin'] > 0) {
                 $detail['keterangan'] .= '. Tidak dibayar: Sakit ' . $jumlah['Sakit'] . ', Izin ' . $jumlah['Izin'];
