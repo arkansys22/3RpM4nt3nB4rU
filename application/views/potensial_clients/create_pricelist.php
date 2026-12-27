@@ -63,6 +63,7 @@
                     <option value="Entertainment">Entertainment</option>
                     <option value="Makeup & Busana">Makeup & Busana</option>
                     <option value="Venue Pernikahan">Venue Pernikahan</option>
+                    <option value="Souvenir">Souvenir</option>
                     <option value="Paket Pernikahan">Paket Pernikahan</option>
                     <option value="Paket Wedding Organizer">Paket Wedding Organizer</option>
                     <option value="Paket Lamaran">Paket Lamaran</option>

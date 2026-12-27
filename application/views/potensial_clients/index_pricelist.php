@@ -101,7 +101,7 @@
                     Semua
                   </button>
                   <?php
-                  $kategoris = ['MC','WP dan WO','Dokumentasi','Dekorasi','Catering','Entertainment','Makeup & Busana','Venue Pernikahan','Paket Pernikahan','Paket Wedding Organizer','Paket Wedding Gedung','Paket Wedding Rumah'];
+                  $kategoris = ['MC','WP dan WO','Dokumentasi','Dekorasi','Catering','Entertainment','Makeup & Busana','Venue Pernikahan','Souvenir','Paket Pernikahan','Paket Wedding Organizer','Paket Wedding Gedung','Paket Wedding Rumah'];
                   foreach ($kategoris as $k): ?>
                   <button onclick="filterKategori(this)" data-kategori="<?= $k ?>"
                     class="btn-filter px-3 py-1.5 rounded-full text-xs font-semibold border transition-all duration-200 bg-white dark:bg-boxdark text-gray-600 dark:text-gray-300 border-gray-200 dark:border-strokedark hover:bg-blue-500 hover:text-white hover:border-blue-500">
