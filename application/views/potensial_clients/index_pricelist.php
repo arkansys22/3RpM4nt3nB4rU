@@ -112,6 +112,19 @@
               </div>
               <!-- ===== End Tombol Filter Kategori ===== -->
 
+              <!-- ===== Tab Pemisah Status ===== -->
+              <div class="mt-5 px-2">
+                <p class="text-xs font-semibold mb-3 uppercase tracking-widest text-center text-gray-400 dark:text-gray-500">Filter Status</p>
+                <div class="flex flex-wrap justify-center gap-2">
+                  <?php foreach (['semua' => 'Semua Status', 'Public' => 'Public', 'Private' => 'Private', 'kosong' => 'Belum diatur'] as $nilai => $label): ?>
+                  <button type="button" onclick="filterStatus(this.dataset.status)" data-status="<?= $nilai ?>"
+                    class="btn-status px-4 py-2 rounded-lg text-sm font-semibold border transition-all duration-200">
+                    <?= $label ?> <span class="status-count ml-1 opacity-70"></span>
+                  </button>
+                  <?php endforeach; ?>
+                </div>
+              </div>
+
               <br>
 
               <!-- Search & Info Bar -->
@@ -146,6 +159,7 @@
                       <?php $no = 1; foreach ($potensial_clients_pl as $p): ?>
                         <tr data-kategori="<?= htmlspecialchars(trim($p->data_pricelist_type)) ?>"
                             data-judul="<?= htmlspecialchars(strtolower($p->data_pricelist_judul)) ?>"
+                            data-status="<?= htmlspecialchars(trim((string) $p->data_pricelist_visibilitas) ?: 'kosong') ?>"
                             class="hover:bg-blue-50 dark:hover:bg-meta-4 transition-colors duration-150 group">
                           <td class="px-4 py-3 text-gray-400 text-xs font-mono row-no"><?= $no++ ?></td>
                           <td class="px-4 py-3">
@@ -197,7 +211,7 @@
                 <svg class="w-12 h-12 mx-auto text-gray-300 mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9.172 16.172a4 4 0 015.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
                 </svg>
-                <p class="text-gray-400 font-medium">Tidak ada data untuk kategori ini</p>
+                <p class="text-gray-400 font-medium">Tidak ada data untuk filter ini</p>
               </div>
 
               <!-- Pagination -->
@@ -214,20 +228,34 @@
   <script src="<?php echo base_url()?>assets/backend/bundle.js"></script>
   <script>
     let activeKategori = 'semua';
+    let activeStatus   = 'semua';
     let searchQuery    = '';
     let currentPage    = 1;
     const perPage      = 10;
     let allRows        = [];
+    // Filter & halaman diingat selama tab browser terbuka, supaya setelah edit bisa lanjut di posisi yang sama
+    const STATE_KEY    = 'daftarHargaFilter';
 
     window.addEventListener('DOMContentLoaded', function () {
       if (typeof $ !== 'undefined' && $.fn.DataTable && $.fn.DataTable.isDataTable('#mainTable')) {
         $('#mainTable').DataTable().destroy();
       }
       allRows = Array.from(document.querySelectorAll('#tableBody tr'));
+
+      let saved = {};
+      try { saved = JSON.parse(sessionStorage.getItem(STATE_KEY)) || {}; } catch (e) {}
+      activeStatus = saved.status || 'semua';
+      searchQuery  = saved.search || '';
+      document.getElementById('searchInput').value = searchQuery;
+      const tombol = Array.from(document.querySelectorAll('.btn-filter'))
+        .find(btn => btn.dataset.kategori === saved.kategori);
+      if (tombol) filterKategori(tombol);
+      currentPage = saved.page || 1;
       renderTable();
     });
 
-    function getFilteredRows() {
+    // Baris yang cocok dengan kategori & pencarian, sebelum disaring status
+    function getBaseRows() {
       return allRows.filter(row => {
         const kat   = row.getAttribute('data-kategori') || '';
         const judul = row.getAttribute('data-judul') || '';
@@ -235,6 +263,35 @@
         const matchSearch = judul.includes(searchQuery.toLowerCase()) || kat.toLowerCase().includes(searchQuery.toLowerCase());
         return matchKat && matchSearch;
       });
+    }
+
+    function getFilteredRows() {
+      return getBaseRows().filter(row => activeStatus === 'semua' || row.dataset.status === activeStatus);
+    }
+
+    function renderStatusTabs() {
+      const base = getBaseRows();
+      const warna = {
+        semua:   'bg-blue-500 border-blue-500',
+        Public:  'bg-green-600 border-green-600',
+        Private: 'bg-red-500 border-red-500',
+        kosong:  'bg-gray-500 border-gray-500'
+      };
+      document.querySelectorAll('.btn-status').forEach(btn => {
+        const nilai = btn.dataset.status;
+        const jumlah = nilai === 'semua' ? base.length : base.filter(row => row.dataset.status === nilai).length;
+        btn.querySelector('.status-count').textContent = `(${jumlah})`;
+        btn.className = 'btn-status px-4 py-2 rounded-lg text-sm font-semibold border transition-all duration-200 ' +
+          (nilai === activeStatus
+            ? `${warna[nilai]} text-white shadow-sm`
+            : 'bg-white dark:bg-boxdark text-gray-600 dark:text-gray-300 border-gray-200 dark:border-strokedark');
+      });
+    }
+
+    function filterStatus(status) {
+      activeStatus = status;
+      currentPage  = 1;
+      renderTable();
     }
 
     function renderTable() {
@@ -274,6 +331,12 @@
       if (infoEl) infoEl.textContent = `Menampilkan ${s}–${e} dari ${totalData} data`;
 
       renderPagination(totalData, totalPages);
+      renderStatusTabs();
+      try {
+        sessionStorage.setItem(STATE_KEY, JSON.stringify({
+          kategori: activeKategori, status: activeStatus, search: searchQuery, page: currentPage
+        }));
+      } catch (e) {}
     }
 
     function renderPagination(totalData, totalPages) {
