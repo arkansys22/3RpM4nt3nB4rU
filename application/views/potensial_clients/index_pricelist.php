@@ -137,6 +137,7 @@
                         <th class="px-4 py-3 text-left font-semibold">Judul</th>
                         <th class="px-4 py-3 text-left font-semibold">Harga</th>
                         <th class="px-4 py-3 text-left font-semibold">Kategori</th>
+                        <th class="px-4 py-3 text-left font-semibold">Status</th>
                         <th class="px-4 py-3 text-left font-semibold">Diupdate</th>
                         <th class="px-4 py-3 text-center font-semibold">Aksi</th>
                       </tr>
@@ -157,6 +158,12 @@
                           <td class="px-4 py-3">
                             <span class="inline-block px-2 py-0.5 rounded-full text-xs font-semibold bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-300">
                               <?= htmlspecialchars(trim($p->data_pricelist_type)) ?>
+                            </span>
+                          </td>
+                          <td class="px-4 py-3">
+                            <?php $vis = trim((string) $p->data_pricelist_visibilitas); ?>
+                            <span class="inline-block whitespace-nowrap px-2 py-0.5 rounded-full text-xs font-semibold <?= $vis === 'Public' ? 'bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-300' : ($vis === 'Private' ? 'bg-red-100 text-red-700 dark:bg-red-900 dark:text-red-300' : 'bg-gray-100 text-gray-500 dark:bg-meta-4 dark:text-gray-400') ?>">
+                              <?= $vis !== '' ? htmlspecialchars($vis) : 'Belum diatur' ?>
                             </span>
                           </td>
                           <td class="px-4 py-3 text-gray-500 dark:text-gray-400 text-xs">
